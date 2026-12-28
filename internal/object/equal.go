@@ -7,67 +7,92 @@ package object
 //   - Funções só são iguais a elas mesmas.
 //   - Valores de tipos diferentes nunca são iguais: 1 == "1" é falso, e não
 //     um erro.
+//
+// A comparação não é recursiva: os pares de elementos que faltam comparar
+// ficam numa pilha (pending). Uma versão recursiva desceria um nível da
+// pilha do Go por nível da lista, e uma lista com milhões de níveis, como
+// a criada por l = [l] num laço, derrubaria o processo com um estouro de
+// pilha.
+//
+// seen guarda os pares já postos na pilha. Reencontrar um par não acrescenta
+// nada: ou ele já está sendo comparado (uma lista que contém a si mesma), ou
+// já foi. Isso também evita repetir trabalho quando a mesma sublista aparece
+// em vários lugares, como depois de a = [a, a].
 func Equal(a, b Object) bool {
-	return equal(a, b, map[[2]Object]bool{})
+	pending := [][2]Object{{a, b}}
+	seen := map[[2]Object]bool{}
+	for len(pending) > 0 {
+		pair := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		children, ok := shallowEqual(pair[0], pair[1])
+		if !ok {
+			return false
+		}
+		for _, child := range children {
+			if !seen[child] {
+				seen[child] = true
+				pending = append(pending, child)
+			}
+		}
+	}
+	return true
 }
 
-// comparing guarda os pares de coleções que já estão sendo comparados. Se
-// uma lista contém a si mesma, a comparação voltaria ao mesmo par para
-// sempre; ao reencontrar um par, ele é considerado igual, e as outras
-// partes da comparação decidem o resultado.
-func equal(a, b Object, comparing map[[2]Object]bool) bool {
+// shallowEqual compara a e b sem descer nos elementos: para coleções,
+// confere o tipo e o tamanho e devolve os pares de elementos que ainda
+// precisam ser iguais.
+func shallowEqual(a, b Object) ([][2]Object, bool) {
 	if ai, ok := a.(*Integer); ok {
 		if bi, ok := b.(*Integer); ok {
 			// Dois inteiros se comparam como inteiros: acima de 2^53, nem todo
 			// inteiro cabe exatamente em um float64
-			return ai.Value == bi.Value
+			return nil, ai.Value == bi.Value
 		}
 	}
 	if af, ok := toFloat(a); ok {
 		bf, ok := toFloat(b)
-		return ok && af == bf
+		return nil, ok && af == bf
 	}
-
 	switch av := a.(type) {
 	case *String:
 		bv, ok := b.(*String)
-		return ok && av.Value == bv.Value
+		return nil, ok && av.Value == bv.Value
 	case *List:
 		bv, ok := b.(*List)
 		if !ok || len(av.Elements) != len(bv.Elements) {
-			return false
+			return nil, false
 		}
-		if av == bv || comparing[[2]Object{a, b}] {
-			return true
+		if av == bv {
+			return nil, true
 		}
-		comparing[[2]Object{a, b}] = true
+		children := make([][2]Object, len(av.Elements))
 		for i := range av.Elements {
-			if !equal(av.Elements[i], bv.Elements[i], comparing) {
-				return false
-			}
+			children[i] = [2]Object{av.Elements[i], bv.Elements[i]}
 		}
-		return true
+		return children, true
 	case *Dict:
 		bv, ok := b.(*Dict)
 		if !ok || av.Len() != bv.Len() {
-			return false
+			return nil, false
 		}
-		if av == bv || comparing[[2]Object{a, b}] {
-			return true
+		if av == bv {
+			return nil, true
 		}
-		comparing[[2]Object{a, b}] = true
 		// A ordem das chaves não importa para a igualdade, como em Python
-		for _, pair := range av.Pairs() {
+		pairs := av.Pairs()
+		children := make([][2]Object, 0, len(pairs))
+		for _, pair := range pairs {
 			other, ok := bv.Get(pair.Key)
-			if !ok || !equal(pair.Value, other, comparing) {
-				return false
+			if !ok {
+				return nil, false
 			}
+			children = append(children, [2]Object{pair.Value, other})
 		}
-		return true
+		return children, true
 	default:
 		// Lógicos e nulo têm instâncias únicas (True, False, NULL), então
 		// comparar os ponteiros basta. Uma função só é igual a ela mesma.
-		return a == b
+		return nil, a == b
 	}
 }
 

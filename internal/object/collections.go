@@ -17,7 +17,7 @@ type List struct {
 }
 
 func (l *List) Type() Type      { return ListType }
-func (l *List) Inspect() string { return inspect(l, map[Object]bool{}) }
+func (l *List) Inspect() string { return inspect(l) }
 
 // HashKey identifica uma chave de dicionário. Dois valores iguais têm a
 // mesma HashKey: o texto "a" sempre vira {StringType, "a"}.
@@ -67,7 +67,7 @@ func NewDict() *Dict {
 }
 
 func (d *Dict) Type() Type      { return DictType }
-func (d *Dict) Inspect() string { return inspect(d, map[Object]bool{}) }
+func (d *Dict) Inspect() string { return inspect(d) }
 
 // Len devolve o número de pares.
 func (d *Dict) Len() int { return len(d.order) }
@@ -115,36 +115,101 @@ func (d *Dict) Pairs() []DictPair {
 	return pairs
 }
 
+// maxInspectSize limita o texto de Inspect, em bytes. Uma lista pequena na
+// memória pode ter um texto enorme: depois de a = [a, a] repetido 30 vezes,
+// a lista tem 31 objetos, mas o texto teria 2^30 cópias de [1]. Sem o
+// limite, escreva(a) esgotaria a memória. É o mesmo limite dos textos do
+// avaliador (evaluator.DefaultLimits.MaxTextSize). É uma variável só para
+// que os testes usem um limite pequeno.
+var maxInspectSize = 100_000_000
+
+// maxInspectDepth limita os níveis que Inspect desce. A impressão é
+// recursiva, e uma lista com milhões de níveis, criada por l = [l] num
+// laço, estouraria a pilha do Go. Depois do limite, o texto é cortado,
+// como no limite de tamanho. (Equal não tem limite: é iterativa.)
+var maxInspectDepth = 10_000
+
 // inspect mostra listas e dicionários, com os textos de dentro entre aspas:
-// [1, "a"]. seen guarda as coleções que já estão sendo mostradas, para que
-// uma lista que contém a si mesma apareça como [...], e não trave o
-// programa em uma recursão infinita.
-func inspect(obj Object, seen map[Object]bool) string {
+// [1, "a"]. Uma coleção que contém a si mesma aparece como [...] ou {...},
+// sem travar o programa numa recursão infinita. Um texto que passaria de
+// maxInspectSize, ou que desceria mais de maxInspectDepth níveis, é cortado
+// e termina com "…".
+func inspect(obj Object) string {
+	p := &printer{seen: map[Object]bool{}}
+	p.write(obj)
+	if p.full {
+		p.b.WriteString("…")
+	}
+	return p.b.String()
+}
+
+type printer struct {
+	b strings.Builder
+	// seen guarda as coleções que estão sendo mostradas agora, do nível de
+	// fora até o atual
+	seen map[Object]bool
+	// full fica verdadeiro quando o texto chega a um limite; daí em diante,
+	// nada mais é escrito
+	full bool
+	// depth é o nível atual dentro das coleções
+	depth int
+}
+
+func (p *printer) str(s string) {
+	if p.full {
+		return
+	}
+	if p.b.Len()+len(s) > maxInspectSize {
+		p.full = true
+		return
+	}
+	p.b.WriteString(s)
+}
+
+func (p *printer) write(obj Object) {
+	if p.full {
+		return
+	}
+	if p.depth >= maxInspectDepth {
+		p.full = true
+		return
+	}
+	p.depth++
+	defer func() { p.depth-- }()
 	switch v := obj.(type) {
 	case *List:
-		if seen[v] {
-			return "[...]"
+		if p.seen[v] {
+			p.str("[...]")
+			return
 		}
-		seen[v] = true
-		defer delete(seen, v)
-		parts := make([]string, len(v.Elements))
+		p.seen[v] = true
+		defer delete(p.seen, v)
+		p.str("[")
 		for i, e := range v.Elements {
-			parts[i] = inspect(e, seen)
+			if i > 0 {
+				p.str(", ")
+			}
+			p.write(e)
 		}
-		return "[" + strings.Join(parts, ", ") + "]"
+		p.str("]")
 	case *Dict:
-		if seen[v] {
-			return "{...}"
+		if p.seen[v] {
+			p.str("{...}")
+			return
 		}
-		seen[v] = true
-		defer delete(seen, v)
-		pairs := v.Pairs()
-		parts := make([]string, len(pairs))
-		for i, p := range pairs {
-			parts[i] = inspect(p.Key, seen) + ": " + inspect(p.Value, seen)
+		p.seen[v] = true
+		defer delete(p.seen, v)
+		p.str("{")
+		for i, pair := range v.Pairs() {
+			if i > 0 {
+				p.str(", ")
+			}
+			p.write(pair.Key)
+			p.str(": ")
+			p.write(pair.Value)
 		}
-		return "{" + strings.Join(parts, ", ") + "}"
+		p.str("}")
 	default:
-		return Repr(obj)
+		p.str(Repr(obj))
 	}
 }

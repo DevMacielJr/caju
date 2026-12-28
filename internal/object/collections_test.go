@@ -2,6 +2,8 @@ package object
 
 import (
 	"errors"
+	"runtime/debug"
+	"strings"
 	"testing"
 )
 
@@ -197,5 +199,72 @@ func TestBuiltin(t *testing.T) {
 	}
 	if v, err := b.Fn([]Object{num(21)}); err != nil || v.Inspect() != "42" {
 		t.Errorf("dobro(21) = %v, %v", v, err)
+	}
+}
+
+// Uma lista que se repete por dentro tem um texto exponencial; Inspect
+// para no limite em vez de esgotar a memória.
+func TestInspectIsLimited(t *testing.T) {
+	defer func(old int) { maxInspectSize = old }(maxInspectSize)
+	maxInspectSize = 1000
+
+	a := list(num(1))
+	for range 30 {
+		a = list(a, a)
+	}
+	got := a.Inspect()
+	if len(got) > maxInspectSize+len("…") || got[len(got)-len("…"):] != "…" {
+		t.Errorf("Inspect() tem %d bytes e termina com %q", len(got), got[len(got)-5:])
+	}
+	// Abaixo do limite, nada muda
+	if got := list(list(num(1)), list(num(1))).Inspect(); got != "[[1], [1]]" {
+		t.Errorf("Inspect() = %s", got)
+	}
+	// Um texto que sozinho passa do limite também corta
+	d := NewDict()
+	d.Set(str("a"), str(strings.Repeat("x", 2000)))
+	if got := d.Inspect(); got != "{\"a\": …" {
+		t.Errorf("dicionário com texto grande: %.40q", got)
+	}
+}
+
+// Listas muito profundas não estouram a pilha: Equal é iterativa, e Inspect
+// para no limite de profundidade.
+//
+// Para provar que Equal não usa a pilha, o teste a reduz para 1 MB
+// (debug.SetMaxStack). Uma versão recursiva precisaria de vários MB para
+// 100 mil níveis e derrubaria o teste com "stack overflow"; a iterativa
+// guarda os pares pendentes na memória comum.
+func TestDeepNesting(t *testing.T) {
+	a, b := list(), list()
+	for range 100_000 {
+		a, b = list(a), list(b)
+	}
+	defer debug.SetMaxStack(debug.SetMaxStack(1 << 20))
+	if !Equal(a, b) {
+		t.Error("listas iguais com 3 milhões de níveis deram diferentes")
+	}
+	b.Elements[0] = list(num(1))
+	if Equal(a, b) {
+		t.Error("listas diferentes deram iguais")
+	}
+
+	defer func(old int) { maxInspectDepth = old }(maxInspectDepth)
+	maxInspectDepth = 3
+	if got := a.Inspect(); got != "[[[…" {
+		t.Errorf("Inspect() = %.20q", got)
+	}
+	if got := list(list(num(1))).Inspect(); got != "[[1]]" {
+		t.Errorf("abaixo do limite: %s", got)
+	}
+}
+
+// Uma coleção comparada com ela mesma é igual sem olhar os elementos.
+func TestEqualSameCollection(t *testing.T) {
+	l := list(num(1), list(num(2)))
+	d := NewDict()
+	d.Set(str("a"), l)
+	if !Equal(l, l) || !Equal(d, d) {
+		t.Error("uma coleção deveria ser igual a ela mesma")
 	}
 }
