@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caju: playground</title>
+  <meta name="description" content="Escreva e rode programas em Caju, uma linguagem com palavras-chave em português, direto no navegador.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><ellipse cx='16' cy='11' rx='10' ry='10.5' fill='%23c2410c'/><ellipse cx='16' cy='26' rx='6.5' ry='5' fill='%236b3e26'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Caju</h1>
+        <p>Uma linguagem com palavras-chave em português, rodando no seu navegador.</p>
+      </div>
+    </div>
+    <nav>
+      <a href="https://github.com/DevMacielJr/caju#readme">Sobre a linguagem</a>
+      <a href="https://github.com/DevMacielJr/caju">Código no GitHub</a>
+    </nav>
+  </header>
+
+  <main class="area">
+    <section class="painel editor" aria-labelledby="titulo-codigo">
+      <div class="barra">
+        <h2 id="titulo-codigo">Código</h2>
+        <label class="exemplos">
+          <span>Exemplo</span>
+          <select id="exemplos" disabled>
+            <option>Carregando…</option>
+          </select>
+        </label>
+      </div>
+      <textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off"
+        aria-describedby="dica-teclado"></textarea>
+      <p id="dica-teclado" class="dica">
+        <kbd>Ctrl</kbd> + <kbd>Enter</kbd> executa. <kbd>Tab</kbd> insere espaços; para sair do editor
+        com o teclado, aperte <kbd>Esc</kbd> e depois <kbd>Tab</kbd>.
+      </p>
+      <details class="entrada">
+        <summary>Entrada para <code>leia()</code></summary>
+        <p class="dica">Cada linha daqui é a resposta de uma chamada a <code>leia()</code>.</p>
+        <textarea id="entrada" spellcheck="false" rows="3"></textarea>
+      </details>
+    </section>
+
+    <section class="painel resultado" aria-labelledby="titulo-saida">
+      <div class="barra">
+        <h2 id="titulo-saida">Saída</h2>
+        <div class="acoes">
+          <button id="executar" class="primario" type="button" disabled>Executar</button>
+          <button id="parar" type="button" disabled>Parar</button>
+          <button id="compartilhar" type="button">Copiar link</button>
+        </div>
+      </div>
+      <pre id="saida" aria-live="polite"></pre>
+      <p id="status" class="status" role="status">Carregando o interpretador…</p>
+    </section>
+  </main>
+
+  <details class="referencia">
+    <summary>Referência rápida</summary>
+    <div class="colunas">
+      <div>
+        <h3>Valores</h3>
+        <pre><code>var n = 42          # inteiro
+var x = 3.14        # decimal
+var t = "texto"
+var ok = verdadeiro # ou falso
+var nada = nulo
+var l = [1, 2, 3]
+var d = {"a": 1}</code></pre>
+      </div>
+      <div>
+        <h3>Controle</h3>
+        <pre><code>se n > 0 e não ok {
+    escreva("positivo")
+} senão {
+    escreva("outro")
+}
+enquanto n > 0 { n = n - 1 }
+para item em l { escreva(item) }</code></pre>
+      </div>
+      <div>
+        <h3>Funções</h3>
+        <pre><code>função dobro(x) {
+    retorne x * 2
+}
+var f = função(x) { retorne x + 1 }
+escreva(dobro(f(1)))</code></pre>
+      </div>
+      <div>
+        <h3>Funções nativas</h3>
+        <p><code>escreva</code>, <code>leia</code>, <code>tamanho</code>, <code>tipo</code>, <code>texto</code>,
+          <code>inteiro</code>, <code>decimal</code>, <code>adicione</code>, <code>remova</code>,
+          <code>chaves</code>, <code>intervalo</code>, <code>contém</code>.</p>
+        <p><code>/</code> sempre dá decimal; <code>//</code> é a divisão inteira.</p>
+      </div>
+    </div>
+  </details>
+
+  <footer class="rodape">
+    O caju é símbolo do Rio Grande do Norte. O interpretador é escrito em Go e roda aqui como WebAssembly,
+    sem servidor: o código não sai do seu navegador.
+  </footer>
+</body>
+</html>
