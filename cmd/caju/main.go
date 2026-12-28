@@ -21,7 +21,7 @@ import (
 
 // version segue o versionamento semântico. Fica em 0.x enquanto a linguagem
 // pode mudar sem aviso.
-const version = "0.2.0"
+const version = "0.3.0"
 
 // Códigos de saída, para scripts e para a CI: 0 deu certo, 1 o programa
 // Caju tem um erro, 2 o comando foi usado errado ou o arquivo não abriu.
