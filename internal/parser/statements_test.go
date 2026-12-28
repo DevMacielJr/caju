@@ -215,7 +215,8 @@ func TestRecoverySkipsNestedBlocks(t *testing.T) {
 
 // Analisa cada prefixo de um programa, como o código pela metade enquanto
 // alguém digita. O parser pode relatar erros, mas não pode entrar em pânico
-// nem em laço infinito. É uma prévia do fuzzing da etapa 9.
+// nem em laço infinito. O FuzzParser (fuzz_test.go) confere o mesmo para
+// entradas quaisquer.
 func TestPrefixesDoNotPanic(t *testing.T) {
 	src := `função fatorial(n) {
     se n <= 1 { retorne 1 } senão se n == 2 { retorne 2 }

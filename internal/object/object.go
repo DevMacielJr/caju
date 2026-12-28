@@ -1,6 +1,6 @@
 // Pacote object define os valores que existem durante a execução de um
-// programa Caju: números, textos, lógicos, nulo e, nas próximas etapas,
-// listas, dicionários e funções.
+// programa Caju: números, textos, lógicos e nulo (neste arquivo), funções,
+// listas e dicionários (collections.go) e funções nativas (builtin.go).
 //
 // A árvore sintática descreve o código; estes objetos são o que o código
 // calcula. O literal 42 na árvore vira um *Integer com Value 42.
@@ -14,8 +14,8 @@ import (
 	"github.com/DevMacielJr/caju/internal/ast"
 )
 
-// Type é o nome do tipo, como aparece nas mensagens de erro e, na etapa 7,
-// na função nativa tipo().
+// Type é o nome do tipo, como aparece nas mensagens de erro e na função
+// nativa tipo().
 type Type string
 
 const (
