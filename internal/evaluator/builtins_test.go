@@ -1,6 +1,7 @@
 package evaluator
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"strings"
@@ -247,5 +248,53 @@ func TestBuiltinsBelongToTheirEvaluator(t *testing.T) {
 	}
 	if out1.String() != "um\n" || out2.String() != "" {
 		t.Errorf("saídas: %q e %q", out1.String(), out2.String())
+	}
+}
+
+// promptReader confere, a cada leitura, se a pergunta já chegou à saída.
+type promptReader struct {
+	out  *bytes.Buffer
+	seen string
+}
+
+func (r *promptReader) Read(p []byte) (int, error) {
+	r.seen = r.out.String()
+	return copy(p, "resposta\n"), nil
+}
+
+// Com a saída num buffer, leia() esvazia o buffer antes de esperar a
+// resposta: senão a pergunta só apareceria depois.
+func TestReadFlushesOutput(t *testing.T) {
+	var screen bytes.Buffer
+	buffered := bufio.NewWriter(&screen)
+	in := &promptReader{out: &screen}
+	ev := New()
+	ev.SetOutput(buffered)
+	ev.SetInput(in)
+	if _, err := runWith(t, ev, `escreva("antes")`+"\n"+`leia("Nome? ")`); err != nil {
+		t.Fatal(err)
+	}
+	if in.seen != "antes\nNome? " {
+		t.Errorf("na hora de ler, a tela tinha %q", in.seen)
+	}
+
+	ev.SetOutput(bufio.NewWriterSize(failingWriter{}, 16))
+	if _, err := runWith(t, ev, `leia("x")`); err == nil ||
+		!strings.Contains(err.Error(), "leia não conseguiu escrever na saída") {
+		t.Errorf("erro inesperado %v", err)
+	}
+}
+
+// SetInput usa um *bufio.Reader como ele é, sem outro buffer por cima: o
+// REPL e leia() leem do mesmo lugar.
+func TestSetInputSharesBufferedReader(t *testing.T) {
+	shared := bufio.NewReader(strings.NewReader("um\ndois\n"))
+	ev := New()
+	ev.SetInput(shared)
+	if _, err := runWith(t, ev, "leia()"); err != nil {
+		t.Fatal(err)
+	}
+	if rest, _ := shared.ReadString('\n'); rest != "dois\n" {
+		t.Errorf("depois de leia(), o leitor compartilhado tinha %q", rest)
 	}
 }

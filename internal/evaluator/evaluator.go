@@ -23,10 +23,25 @@ import (
 type RuntimeError struct {
 	Pos token.Position
 	Msg string
+	// Trace guarda as chamadas de função em andamento quando o erro
+	// aconteceu, da mais recente para a mais antiga. Fica vazio para um
+	// erro fora de funções.
+	Trace []Frame
 }
 
 func (e *RuntimeError) Error() string {
 	return fmt.Sprintf("%v: %s", e.Pos, e.Msg)
+}
+
+func (e *RuntimeError) addFrame(f Frame) {
+	e.Trace = append(e.Trace, f)
+}
+
+// Frame é uma chamada de função no rastro de um erro: qual função foi
+// chamada e onde estava a chamada.
+type Frame struct {
+	Function string // o nome, ou "função anônima"
+	Pos      token.Position
 }
 
 func newError(node ast.Node, format string, args ...any) *RuntimeError {
@@ -73,7 +88,15 @@ func (ev *Evaluator) SetOutput(w io.Writer) {
 }
 
 // SetInput muda de onde leia() lê.
+//
+// Se r já for um *bufio.Reader, ele é usado direto. O REPL precisa disso:
+// ele lê as linhas digitadas do mesmo terminal que leia(), e dois buffers
+// separados disputariam os mesmos caracteres.
 func (ev *Evaluator) SetInput(r io.Reader) {
+	if br, ok := r.(*bufio.Reader); ok {
+		ev.in = br
+		return
+	}
 	ev.in = bufio.NewReader(r)
 }
 

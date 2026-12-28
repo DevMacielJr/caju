@@ -129,6 +129,15 @@ func (f *Function) Describe() string {
 	return "a função " + f.Name
 }
 
+// FrameName devolve como o rastro de um erro chama a função: "fatorial" ou
+// "função anônima".
+func (f *Function) FrameName() string {
+	if f.Name == "" {
+		return "função anônima"
+	}
+	return f.Name
+}
+
 var (
 	True  = &Boolean{Value: true}
 	False = &Boolean{Value: false}

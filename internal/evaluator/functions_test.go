@@ -7,6 +7,7 @@ import (
 
 	"github.com/DevMacielJr/caju/internal/object"
 	"github.com/DevMacielJr/caju/internal/parser"
+	"github.com/DevMacielJr/caju/internal/token"
 )
 
 func TestFunctions(t *testing.T) {
@@ -215,5 +216,47 @@ fib(20)`)
 		if _, err := New().Eval(program, object.NewEnvironment()); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// Cada chamada em andamento entra no rastro do erro, da mais recente para a
+// mais antiga, com o nome da função e a posição da chamada.
+func TestTrace(t *testing.T) {
+	src := "função a() { retorne 1 // 0 }\nvar b = função() { retorne a() }\nfunção c() { retorne b() }\nc()"
+	_, err := run(t, src)
+	re, ok := err.(*RuntimeError)
+	if !ok {
+		t.Fatalf("esperava *RuntimeError, recebeu %v", err)
+	}
+	want := []Frame{
+		{Function: "a", Pos: token.Position{Line: 2, Column: 28}},
+		{Function: "b", Pos: token.Position{Line: 3, Column: 22}},
+		{Function: "c", Pos: token.Position{Line: 4, Column: 1}},
+	}
+	if len(re.Trace) != len(want) {
+		t.Fatalf("rastro %v, esperava %v", re.Trace, want)
+	}
+	for i := range want {
+		if re.Trace[i] != want[i] {
+			t.Errorf("chamada %d: %v, esperava %v", i, re.Trace[i], want[i])
+		}
+	}
+
+	// Fora de funções, o rastro fica vazio; erros nos argumentos também
+	// não entram, porque acontecem antes da chamada
+	for _, src := range []string{"1 // 0", "função f(x) { }\nf(1 // 0)"} {
+		_, err := run(t, src)
+		if re, ok := err.(*RuntimeError); !ok || len(re.Trace) != 0 {
+			t.Errorf("%q: rastro %v", src, err)
+		}
+	}
+}
+
+// Uma anônima sem nome aparece como "função anônima" no rastro.
+func TestTraceAnonymous(t *testing.T) {
+	_, err := run(t, "[função() { retorne x }][0]()")
+	re, ok := err.(*RuntimeError)
+	if !ok || len(re.Trace) != 1 || re.Trace[0].Function != "função anônima" {
+		t.Errorf("rastro: %v", err)
 	}
 }

@@ -88,3 +88,12 @@ func TestFunction(t *testing.T) {
 		t.Errorf("função anônima: Inspect %q, Describe %q", anon.Inspect(), anon.Describe())
 	}
 }
+
+func TestFrameName(t *testing.T) {
+	if got := (&Function{Name: "f"}).FrameName(); got != "f" {
+		t.Errorf("FrameName() = %q", got)
+	}
+	if got := (&Function{}).FrameName(); got != "função anônima" {
+		t.Errorf("FrameName() = %q", got)
+	}
+}

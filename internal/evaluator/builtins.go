@@ -85,6 +85,12 @@ func (ev *Evaluator) builtinRead(args []object.Object) (object.Object, error) {
 			return nil, builtinError("leia não conseguiu escrever na saída: %v", err)
 		}
 	}
+	// Com a saída num buffer, a mensagem só apareceria depois da resposta
+	if f, ok := ev.out.(interface{ Flush() error }); ok {
+		if err := f.Flush(); err != nil {
+			return nil, builtinError("leia não conseguiu escrever na saída: %v", err)
+		}
+	}
 	line, err := ev.in.ReadString('\n')
 	if errors.Is(err, io.EOF) && line == "" {
 		return object.NULL, nil

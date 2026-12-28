@@ -98,6 +98,11 @@ func (ev *Evaluator) applyFunction(call *ast.CallExpression, fn *object.Function
 	// o bloco: parâmetros e variáveis do corpo ficam no mesmo escopo
 	f, value, err := ev.execBlock(fn.Body, callEnv)
 	if err != nil {
+		// Na volta do erro, cada chamada acrescenta a si mesma ao rastro.
+		// Só custa algo quando há erro: o caminho normal não guarda nada
+		if re, ok := err.(*RuntimeError); ok {
+			re.addFrame(Frame{Function: fn.FrameName(), Pos: call.Pos()})
+		}
 		return nil, err
 	}
 	if f == flowReturn {
