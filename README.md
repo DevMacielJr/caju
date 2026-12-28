@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O lexer está pronto. A linguagem ainda não executa programas. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O lexer e o parser de expressões estão prontos. A linguagem ainda não executa programas. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -23,6 +23,7 @@ escreva(fatorial(10))
 
 ```bash
 go run ./cmd/caju        # mostra a versão
+go run ./cmd/caju -ast "1 + 2 * 3 == 7 e não falso"   # mostra a árvore sintática
 go test ./...            # roda os testes
 go vet ./...             # procura erros comuns
 ```
@@ -38,16 +39,27 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **Escrito à mão, rune por rune:** o código é UTF-8, então o lexer lê caracteres (runes) e não bytes. Nomes podem ter acentos, como `ação`, e a coluna das mensagens de erro conta caracteres, como no editor.
 - **Fim de linha encerra o comando:** não é preciso escrever `;`. Como no Go, o lexer insere um `;` quando a linha termina em algo que pode encerrar um comando: um nome, um valor, `retorne`, `pare`, `continue`, `)`, `]` ou `}`. Uma linha que termina em `+` continua na seguinte.
 - **Quebras de linha livres dentro de `(` e `[`:** como em Python, uma chamada ou uma lista pode ocupar várias linhas. O lexer guarda uma pilha de parênteses, colchetes e chaves abertos. Dentro de `{`, as quebras de linha voltam a encerrar comandos, então uma função escrita dentro de uma chamada funciona.
+- **`senão` na mesma linha do `}` ou na seguinte:** pela regra acima, um `}` no fim da linha encerra o comando. Por isso, o Go exige `} else {` na mesma linha. O Caju aceita os dois estilos: o parser ignora o `;` de fim de linha quando o próximo token é `senão`. (Implementado com os comandos, na etapa 4.)
 - **Erros como tokens:** um erro léxico vira um token `Illegal` com a mensagem e a posição, e a leitura continua. Assim, o parser pode relatar vários erros de uma vez.
 - **Mensagens com dica:** `!`, `&&` e aspas simples recebem uma sugestão, como "Para negar, use 'não'".
 - **Sinônimos sem acento:** `funcao`, `senao` e `nao` valem como `função`, `senão` e `não`.
 - **Números:** `3.14` é decimal, mas `3.` não é aceito. O sinal de `-7` é um operador, e o parser monta o número negativo. `12abc` é um erro, e não o número 12 seguido do nome `abc`.
 
+### Parser
+
+- **Pratt parser nas expressões:** cada token tem uma função para quando começa uma expressão (como `-x`) e outra para quando aparece depois de um valor (como `a + b`). A precedência fica numa tabela, e não em uma função de gramática para cada nível, como na descida recursiva clássica. O núcleo é `parseExpression`, em [`internal/parser/parser.go`](internal/parser/parser.go).
+- **Precedência**, da mais fraca para a mais forte: `ou`, `e`, `não`, `==` `!=`, `<` `<=` `>` `>=`, `+` `-`, `*` `/` `//` `%` e o `-` unário. Operadores do mesmo nível associam à esquerda: `1 - 2 - 3` é `(1 - 2) - 3`.
+- **`não` abaixo das comparações**, como em Python: `não a == b` é `não (a == b)`.
+- **Sem comparações encadeadas:** `a < b < c` seria calculado como `(a < b) < c`, que compara um lógico com um número. Em vez de um erro confuso na execução, o parser recusa a forma e sugere `a < b e b < c`.
+- **Parênteses não viram nós:** a forma da árvore já guarda a ordem de cálculo. Por isso a árvore é *abstrata*.
+- **Posição do operador:** em `a + b`, o nó guarda a posição do `+`. É para lá que as mensagens de erro de execução vão apontar.
+- **Vários erros por vez:** depois de um erro, o parser descarta o resto do comando e continua no seguinte. Assim, um erro não gera uma cascata de erros falsos. A lista para em 10 erros.
+
 ## Roteiro
 
 - [x] 1. Estrutura do projeto e integração contínua
 - [x] 2. Tokens e lexer
-- [ ] 3. AST e Pratt parser de expressões
+- [x] 3. AST e Pratt parser de expressões
 - [ ] 4. Parser de comandos
 - [ ] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
 - [ ] 6. Funções, recursão e closures
