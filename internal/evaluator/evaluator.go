@@ -42,9 +42,12 @@ const (
 	flowReturn               // retorne, com o valor ao lado
 )
 
-// Evaluator executa programas. Por enquanto não guarda estado; nas próximas
-// etapas, vai guardar a saída de escreva() e a profundidade das chamadas.
-type Evaluator struct{}
+// Evaluator executa programas. Guarda a profundidade das chamadas em
+// andamento, então um mesmo Evaluator não deve executar dois programas ao
+// mesmo tempo (em goroutines diferentes).
+type Evaluator struct {
+	depth int
+}
 
 // New cria um avaliador.
 func New() *Evaluator {
@@ -86,6 +89,13 @@ func (ev *Evaluator) execStatement(stmt ast.Statement, env *object.Environment) 
 		if err != nil {
 			return flowNormal, nil, err
 		}
+		// Em var dobro = função(x) { ... }, a função anônima ganha o nome da
+		// variável, para as mensagens de erro dizerem "a função dobro"
+		if fn, ok := value.(*object.Function); ok && fn.Name == "" {
+			if _, isLiteral := s.Value.(*ast.FunctionLiteral); isLiteral {
+				fn.Name = s.Name.Name
+			}
+		}
 		if !env.Define(s.Name.Name, value) {
 			return flowNormal, nil, newError(s.Name,
 				"a variável '%s' já foi declarada neste bloco. Para mudar o valor, use %s = ...",
@@ -125,7 +135,7 @@ func (ev *Evaluator) execStatement(stmt ast.Statement, env *object.Environment) 
 		return flowNormal, nil, notYet(s, "o laço 'para'", 7)
 
 	case *ast.FunctionStatement:
-		return flowNormal, nil, notYet(s, "a declaração de funções", 6)
+		return flowNormal, nil, ev.execFunctionStatement(s, env)
 
 	default:
 		return flowNormal, nil, newError(stmt, "comando desconhecido: %T", stmt)
@@ -266,8 +276,10 @@ func (ev *Evaluator) evalExpression(expr ast.Expression, env *object.Environment
 		}
 		return evalInfix(e, left, right)
 
-	case *ast.FunctionLiteral, *ast.CallExpression:
-		return nil, notYet(e, "funções", 6)
+	case *ast.FunctionLiteral:
+		return newFunction(e, env), nil
+	case *ast.CallExpression:
+		return ev.evalCall(e, env)
 	case *ast.ListLiteral:
 		return nil, notYet(e, "listas", 7)
 	case *ast.DictLiteral:

@@ -168,11 +168,10 @@ func equal(left, right object.Object) bool {
 	case *object.String:
 		r, ok := right.(*object.String)
 		return ok && l.Value == r.Value
-	case *object.Boolean, *object.Null:
-		// Só existem True, False e NULL, então comparar os ponteiros basta
-		return left == right
 	default:
-		return false
+		// Lógicos e nulo têm instâncias únicas (True, False, NULL), então
+		// comparar os ponteiros basta. Uma função só é igual a ela mesma.
+		return left == right
 	}
 }
 

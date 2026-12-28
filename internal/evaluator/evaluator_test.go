@@ -9,14 +9,20 @@ import (
 	"github.com/DevMacielJr/caju/internal/parser"
 )
 
-// run analisa e executa o código em um ambiente novo.
+// run analisa e executa o código em um avaliador e um ambiente novos.
 func run(t *testing.T, src string) (object.Object, error) {
+	t.Helper()
+	return runWith(t, New(), src)
+}
+
+// runWith executa o código com um avaliador já existente.
+func runWith(t *testing.T, ev *Evaluator, src string) (object.Object, error) {
 	t.Helper()
 	program, errs := parser.Parse(src)
 	if len(errs) > 0 {
 		t.Fatalf("%q: erros de sintaxe: %v", src, errs)
 	}
-	return New().Eval(program, object.NewEnvironment())
+	return ev.Eval(program, object.NewEnvironment())
 }
 
 // expectValue executa o código e compara o resultado, escrito como no código
@@ -263,9 +269,6 @@ func TestRuntimeErrors(t *testing.T) {
 // dão um erro claro em vez de um pânico.
 func TestNotYetImplemented(t *testing.T) {
 	inputs := []string{
-		"função f() { }",
-		"var f = função() { }",
-		"f()",
 		"[1, 2]",
 		`"abc"[0]`,
 		"var d = {}",
