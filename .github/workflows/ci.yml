@@ -41,6 +41,22 @@ jobs:
           echo "Cobertura total: ${total}%"
           awk -v t="$total" 'BEGIN { exit (t < 95) }' || { echo "A cobertura caiu abaixo de 95%"; exit 1; }
 
+      # O playground compila o interpretador para WebAssembly. cmd/caju-wasm
+      # só existe nessa plataforma, então o vet e os testes dele rodam à
+      # parte, dentro do Node, que já vem na máquina da CI. O Node roda com
+      # um ambiente mínimo (env -i): o wasm_exec.js recebe as variáveis de
+      # ambiente num espaço de poucos KB, e as da CI não cabem
+      - name: go vet (WebAssembly)
+        run: GOOS=js GOARCH=wasm go vet ./...
+
+      - name: Testes (WebAssembly)
+        run: |
+          runner="$(go env GOROOT)/lib/wasm/wasm_exec_node.js"
+          GOOS=js GOARCH=wasm go test -exec="env -i PATH=$PATH node $runner" ./cmd/caju-wasm ./internal/playground
+
+      - name: Sintaxe do JavaScript
+        run: for f in web/*.js tools/site/testdata/*.js; do node --check "$f"; done
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:

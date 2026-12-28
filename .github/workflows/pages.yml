@@ -1,0 +1,59 @@
+name: Playground
+
+# Publica o playground no GitHub Pages a cada push na main. Antes do
+# primeiro uso, ative em Settings > Pages > Build and deployment > Source:
+# "GitHub Actions".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Uma publicação de cada vez; uma nova espera a anterior terminar, em vez de
+# cancelá-la no meio
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Gerar o site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Não publica um playground quebrado: os testes incluem o worker.js
+      # rodando o caju.wasm dentro do Node (tools/site)
+      - name: Testes
+        run: go test ./...
+
+      - name: Gerar o site
+        run: go run ./tools/site -out _site
+
+      - uses: actions/configure-pages@v6.0.0
+
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: Publicar
+    needs: build
+    runs-on: ubuntu-latest
+    # Só este job escreve no Pages; id-token prova ao Pages que o pedido vem
+    # deste workflow
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
