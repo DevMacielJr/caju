@@ -27,11 +27,55 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      # -race procura acessos simultâneos à memória sem sincronização
+      # -race procura acessos simultâneos à memória sem sincronização. Os
+      # testes também rodam as entradas guardadas em testdata/fuzz, que um
+      # dia fizeram um fuzzer falhar
       - name: Testes
-        run: go test -race ./...
+        run: go test -race -coverprofile=cover.out -covermode=atomic ./...
+
+      # A cobertura total não pode cair abaixo do piso. Não é uma meta: é um
+      # alarme para código novo que entrou sem nenhum teste
+      - name: Cobertura
+        run: |
+          total=$(go tool cover -func=cover.out | awk '/^total:/ { sub("%", "", $3); print $3 }')
+          echo "Cobertura total: ${total}%"
+          awk -v t="$total" 'BEGIN { exit (t < 95) }' || { echo "A cobertura caiu abaixo de 95%"; exit 1; }
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
+
+  # Cada fuzzer roda 30 segundos a cada push, partindo das sementes e das
+  # entradas guardadas. É pouco para achar tudo, mas pega regressões; para
+  # uma busca longa, rode localmente com -fuzztime maior.
+  fuzz:
+    name: Fuzzing (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ./internal/lexer
+            target: FuzzLexer
+          - package: ./internal/parser
+            target: FuzzParser
+          - package: ./internal/evaluator
+            target: FuzzEval
+          - package: ./internal/diag
+            target: FuzzReport
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: go test -fuzz
+        run: go test ${{ matrix.package }} -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s
+
+      # A entrada que falhou fica em testdata/fuzz, que some com a máquina
+      # da CI; mostrá-la no log permite reproduzir o erro localmente
+      - name: Mostrar a entrada que falhou
+        if: failure()
+        run: find . -path '*/testdata/fuzz/*' -type f -newer go.mod -exec sh -c 'echo "== $1"; cat "$1"' _ {} \;
