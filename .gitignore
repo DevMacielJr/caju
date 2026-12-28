@@ -12,3 +12,6 @@ coverage.html
 .idea/
 .DS_Store
 Thumbs.db
+
+# Site gerado por go run ./tools/site
+/_site/
