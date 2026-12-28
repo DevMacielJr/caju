@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O avaliador já executa números, textos, lógicos, variáveis, `se`, `enquanto` e funções, com recursão e closures. Listas, dicionários e funções nativas vêm a seguir. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Faltam o REPL, a execução de arquivos e o playground. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -90,6 +90,32 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **Sem `retorne`, a função devolve `nulo`.**
 - **Desempenho medido:** `go test ./internal/evaluator -bench Fibonacci -benchmem` calcula `fib(20)`, com 21.891 chamadas, em cerca de 8 ms. É a referência para otimizações futuras, como uma VM de bytecode.
 
+### Coleções e funções nativas
+
+- **Listas e dicionários são passados por referência**, como em Python: depois de `var b = a`, as duas variáveis são a mesma lista, e `adicione(b, 1)` também muda `a`. Copiar a cada atribuição seria mais seguro, mas lento e diferente das linguagens que o público do Caju vai encontrar depois.
+- **Dicionários mantêm a ordem de inserção.** Um `map` do Go sozinho devolve as chaves em ordem aleatória, de propósito. O Caju guarda o `map`, para achar a chave rápido, e uma lista com a ordem, para que `escreva` e `chaves()` sempre mostrem o mesmo resultado.
+- **Chaves podem ser inteiros, textos ou lógicos.** Decimais ficam de fora, porque `0.1 + 0.2` não é igual a `0.3`, e uma chave decimal seria um erro difícil de achar. Listas e dicionários também ficam de fora, porque podem mudar depois de guardados. `1` e `"1"` são chaves diferentes.
+- **Índices negativos contam do fim:** `lista[-1]` é o último elemento. Fora dos limites, o erro diz quais índices valem.
+- **Textos são indexados por caractere, e não por byte:** `"ação"[1]` é `"ç"`, e `tamanho("ação")` é 4. Em Go, `len("ação")` é 6, porque `ç` e `ã` ocupam dois bytes em UTF-8. Textos não podem ser alterados: `t[0] = "x"` é um erro.
+- **`==` compara o conteúdo:** `[1, [2]] == [1, [2]]` é verdadeiro, e a ordem das chaves de um dicionário não importa. Uma lista que contém a si mesma não trava a comparação nem o `escreva`, que mostra `[...]`.
+- **`para` percorre uma cópia:** listas, os caracteres de um texto ou as chaves de um dicionário. Adicionar à lista dentro do laço não o torna infinito. Cada volta tem um ambiente novo, então uma closure criada no corpo guarda o valor daquela volta (o Go só passou a fazer isso na versão 1.22).
+- **Funções nativas são valores comuns:** `var t = tamanho` funciona, e um programa pode declarar `var tamanho = 3`, que esconde a nativa naquele escopo. Elas ficam fora do ambiente global, no próprio avaliador.
+- **`escreva` e `leia` usam a saída e a entrada do avaliador**, e não `os.Stdout` direto. Nos testes, a saída é um buffer em memória; no playground, vai ser a página.
+- **`intervalo()` tem limite de 10 milhões de elementos**, porque cria a lista inteira na memória. A quantidade é calculada com inteiros sem sinal (`uint64`), e não com `float64`: perto de 2⁶³, dois inteiros vizinhos viram o mesmo `float64`, e a conta dava errado. Os testes acharam esse bug.
+
+| Função | O que faz |
+| --- | --- |
+| `escreva(valores...)` | Mostra os valores separados por espaço e pula a linha |
+| `leia(mensagem)` | Mostra a mensagem e devolve a linha digitada, ou `nulo` no fim da entrada |
+| `tamanho(x)` | Caracteres de um texto, elementos de uma lista ou pares de um dicionário |
+| `tipo(x)` | O nome do tipo: `"inteiro"`, `"texto"`, `"lista"`... |
+| `texto(x)`, `inteiro(x)`, `decimal(x)` | Conversões: `inteiro("42")`, `texto(3.5)`, `decimal("2.5")` |
+| `adicione(lista, valor)` | Acrescenta no fim da lista |
+| `remova(lista, índice)`, `remova(dicionário, chave)` | Remove e devolve o valor |
+| `chaves(dicionário)` | Lista com as chaves, na ordem de inserção |
+| `intervalo(fim)`, `intervalo(início, fim, passo)` | Lista de inteiros, sem incluir o fim, como o `range` do Python |
+| `contém(coleção, valor)` | Se a lista tem o valor, o dicionário tem a chave ou o texto tem o trecho |
+
 ## Roteiro
 
 - [x] 1. Estrutura do projeto e integração contínua
@@ -98,7 +124,7 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - [x] 4. Parser de comandos
 - [x] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
 - [x] 6. Funções, recursão e closures
-- [ ] 7. Listas, dicionários e funções nativas
+- [x] 7. Listas, dicionários e funções nativas
 - [ ] 8. Mensagens de erro, REPL e execução de arquivos
 - [ ] 9. Fuzzing e cobertura de testes
 - [ ] 10. Playground no navegador com WebAssembly
