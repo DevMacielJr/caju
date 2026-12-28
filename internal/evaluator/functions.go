@@ -50,12 +50,19 @@ func (ev *Evaluator) evalCall(call *ast.CallExpression, env *object.Environment)
 		}
 	}
 
-	fn, ok := callee.(*object.Function)
-	if !ok {
+	switch fn := callee.(type) {
+	case *object.Function:
+		return ev.applyFunction(call, fn, args)
+	case *object.Builtin:
+		result, err := fn.Fn(args)
+		if err != nil {
+			return nil, newError(call, "%s", err)
+		}
+		return result, nil
+	default:
 		return nil, newError(call, "não é possível chamar %s: só funções podem ser chamadas",
 			describeValue(callee))
 	}
-	return ev.applyFunction(call, fn, args)
 }
 
 // applyFunction executa o corpo da função em um ambiente novo, ligado ao

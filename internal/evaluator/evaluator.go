@@ -7,8 +7,11 @@
 package evaluator
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"math"
+	"os"
 
 	"github.com/DevMacielJr/caju/internal/ast"
 	"github.com/DevMacielJr/caju/internal/object"
@@ -47,11 +50,31 @@ const (
 // mesmo tempo (em goroutines diferentes).
 type Evaluator struct {
 	depth int
+	// out e in são usados por escreva() e leia()
+	out io.Writer
+	in  *bufio.Reader
+	// builtins são as funções nativas. Elas ficam "fora" do ambiente
+	// global: um programa pode declarar var tamanho = 3, e esse nome passa
+	// a esconder a função nativa, como acontece com variáveis de blocos.
+	builtins map[string]*object.Builtin
 }
 
-// New cria um avaliador.
+// New cria um avaliador que escreve na saída padrão e lê da entrada padrão.
 func New() *Evaluator {
-	return &Evaluator{}
+	ev := &Evaluator{out: os.Stdout, in: bufio.NewReader(os.Stdin)}
+	ev.builtins = ev.newBuiltins()
+	return ev
+}
+
+// SetOutput muda para onde escreva() escreve, como um buffer nos testes ou
+// a página do playground.
+func (ev *Evaluator) SetOutput(w io.Writer) {
+	ev.out = w
+}
+
+// SetInput muda de onde leia() lê.
+func (ev *Evaluator) SetInput(r io.Reader) {
+	ev.in = bufio.NewReader(r)
 }
 
 // Eval executa o programa no ambiente dado. Devolve o valor do último
@@ -132,7 +155,7 @@ func (ev *Evaluator) execStatement(stmt ast.Statement, env *object.Environment) 
 		return flowReturn, value, nil
 
 	case *ast.ForStatement:
-		return flowNormal, nil, notYet(s, "o laço 'para'", 7)
+		return ev.execFor(s, env)
 
 	case *ast.FunctionStatement:
 		return flowNormal, nil, ev.execFunctionStatement(s, env)
@@ -140,12 +163,6 @@ func (ev *Evaluator) execStatement(stmt ast.Statement, env *object.Environment) 
 	default:
 		return flowNormal, nil, newError(stmt, "comando desconhecido: %T", stmt)
 	}
-}
-
-// notYet é o erro dos recursos que o parser já entende, mas o avaliador
-// ainda não executa. Sai do código quando todos estiverem prontos.
-func notYet(node ast.Node, what string, stage int) *RuntimeError {
-	return newError(node, "%s ainda não está disponível no avaliador (chega na etapa %d)", what, stage)
 }
 
 // execBlock executa os comandos de um bloco no ambiente dado, que o chamador
@@ -172,8 +189,11 @@ func (ev *Evaluator) execAssign(s *ast.AssignStatement, env *object.Environment)
 				target.Name, target.Name)
 		}
 		return nil
+	case *ast.IndexExpression:
+		return ev.execIndexAssign(target, s.Value, env)
 	default:
-		return notYet(s, "a atribuição por índice", 7)
+		// O parser só aceita nomes e índices do lado esquerdo do '='
+		return newError(s, "não é possível atribuir a %s", s.Target)
 	}
 }
 
@@ -253,6 +273,9 @@ func (ev *Evaluator) evalExpression(expr ast.Expression, env *object.Environment
 		if value, ok := env.Get(e.Name); ok {
 			return value, nil
 		}
+		if builtin, ok := ev.builtins[e.Name]; ok {
+			return builtin, nil
+		}
 		return nil, newError(e, "a variável '%s' não foi declarada", e.Name)
 
 	case *ast.PrefixExpression:
@@ -281,11 +304,11 @@ func (ev *Evaluator) evalExpression(expr ast.Expression, env *object.Environment
 	case *ast.CallExpression:
 		return ev.evalCall(e, env)
 	case *ast.ListLiteral:
-		return nil, notYet(e, "listas", 7)
+		return ev.evalList(e, env)
 	case *ast.DictLiteral:
-		return nil, notYet(e, "dicionários", 7)
+		return ev.evalDict(e, env)
 	case *ast.IndexExpression:
-		return nil, notYet(e, "o acesso por índice", 7)
+		return ev.evalIndex(e, env)
 
 	default:
 		return nil, newError(expr, "expressão desconhecida: %T", expr)

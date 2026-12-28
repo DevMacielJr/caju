@@ -265,24 +265,6 @@ func TestRuntimeErrors(t *testing.T) {
 	}
 }
 
-// Os recursos que o parser já entende, mas o avaliador ainda não executa,
-// dão um erro claro em vez de um pânico.
-func TestNotYetImplemented(t *testing.T) {
-	inputs := []string{
-		"[1, 2]",
-		`"abc"[0]`,
-		"var d = {}",
-		"para x em y { }",
-		"var l = 1\nl[0] = 1",
-	}
-	for _, src := range inputs {
-		_, err := run(t, src)
-		if err == nil || !strings.Contains(err.Error(), "ainda não está disponível") {
-			t.Errorf("%q: esperava o erro de recurso indisponível, recebeu %v", src, err)
-		}
-	}
-}
-
 // O ambiente sobrevive entre execuções, como vai acontecer no REPL: uma
 // linha declara a variável, e a seguinte a usa.
 func TestEnvironmentPersists(t *testing.T) {

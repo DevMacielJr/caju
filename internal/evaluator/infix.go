@@ -18,9 +18,9 @@ import (
 func evalInfix(e *ast.InfixExpression, left, right object.Object) (object.Object, error) {
 	switch e.Operator {
 	case token.Equal:
-		return object.NativeBool(equal(left, right)), nil
+		return object.NativeBool(object.Equal(left, right)), nil
 	case token.NotEqual:
-		return object.NativeBool(!equal(left, right)), nil
+		return object.NativeBool(!object.Equal(left, right)), nil
 	default:
 	}
 
@@ -148,33 +148,6 @@ func evalStringInfix(e *ast.InfixExpression, a, b string) (object.Object, error)
 	}
 }
 
-// equal implementa ==. Números se comparam pelo valor, mesmo com tipos
-// diferentes: 1 == 1.0 é verdadeiro. Fora isso, valores de tipos diferentes
-// nunca são iguais: 1 == "1" é falso, e não um erro.
-func equal(left, right object.Object) bool {
-	if l, ok := toFloat(left); ok {
-		if r, ok := toFloat(right); ok {
-			// Dois inteiros se comparam como inteiros: acima de 2^53, nem todo
-			// inteiro cabe exatamente em um float64
-			li, lok := left.(*object.Integer)
-			ri, rok := right.(*object.Integer)
-			if lok && rok {
-				return li.Value == ri.Value
-			}
-			return l == r
-		}
-	}
-	switch l := left.(type) {
-	case *object.String:
-		r, ok := right.(*object.String)
-		return ok && l.Value == r.Value
-	default:
-		// Lógicos e nulo têm instâncias únicas (True, False, NULL), então
-		// comparar os ponteiros basta. Uma função só é igual a ela mesma.
-		return left == right
-	}
-}
-
 // verbs descreve cada operador para as mensagens de erro, como em "não é
 // possível somar texto e inteiro".
 var verbs = map[token.Type]string{
@@ -188,10 +161,22 @@ var verbs = map[token.Type]string{
 
 func typeMismatch(e *ast.InfixExpression, left, right object.Object) *RuntimeError {
 	if verb, ok := verbs[e.Operator]; ok {
-		return newError(e, "não é possível %s %s e %s", verb, describeValue(left), describeValue(right))
+		msg := "não é possível " + verb + " " + describeValue(left) + " e " + describeValue(right)
+		if e.Operator == token.Plus && isTextAndNumber(left, right) {
+			msg += ". Para juntar, converta o número com texto(), como \"idade: \" + texto(20)"
+		}
+		return newError(e, "%s", msg)
 	}
 	return newError(e, "não é possível comparar %s e %s com '%s'",
 		describeValue(left), describeValue(right), ast.OperatorText(e.Operator))
+}
+
+func isTextAndNumber(a, b object.Object) bool {
+	_, aText := a.(*object.String)
+	_, bText := b.(*object.String)
+	_, aNum := toFloat(a)
+	_, bNum := toFloat(b)
+	return (aText && bNum) || (aNum && bText)
 }
 
 func unknownOperator(e *ast.InfixExpression) *RuntimeError {
