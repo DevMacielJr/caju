@@ -25,6 +25,20 @@ func TestLookupIdent(t *testing.T) {
 	}
 }
 
+// Toda palavra da tabela keywords deve ser reconhecida por IsKeyword, e
+// nenhum outro tipo.
+func TestIsKeyword(t *testing.T) {
+	isKeywordType := map[Type]bool{}
+	for _, typ := range keywords {
+		isKeywordType[typ] = true
+	}
+	for typ := Illegal; typ <= Not; typ++ {
+		if typ.IsKeyword() != isKeywordType[typ] {
+			t.Errorf("%v: IsKeyword() = %v", typ, typ.IsKeyword())
+		}
+	}
+}
+
 func TestPositionString(t *testing.T) {
 	got := Position{Line: 3, Column: 12}.String()
 	if got != "linha 3, coluna 12" {

@@ -124,6 +124,12 @@ func (t Type) String() string {
 	return fmt.Sprintf("Type(%d)", int(t))
 }
 
+// IsKeyword diz se o tipo é uma palavra reservada. Depende de as
+// palavras-chave estarem juntas na lista de constantes, de Var a Not.
+func (t Type) IsKeyword() bool {
+	return Var <= t && t <= Not
+}
+
 // keywords liga cada palavra reservada ao seu tipo. As formas sem acento
 // são sinônimos, para quem não tem acentos à mão no teclado.
 var keywords = map[string]Type{
@@ -173,7 +179,8 @@ func (p Position) String() string {
 type Token struct {
 	Type Type
 	// Literal guarda o texto do token. Em textos, já sem as aspas e com os
-	// escapes resolvidos. Em tokens Illegal, a mensagem de erro.
+	// escapes resolvidos. Em tokens Illegal, a mensagem de erro. Em um ';'
+	// inserido pelo lexer, "\n" (quebra de linha) ou "" (fim do arquivo).
 	Literal string
 	Pos     Position
 }

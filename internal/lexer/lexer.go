@@ -75,9 +75,10 @@ skip:
 
 	switch {
 	case r == eof:
-		// O fim do arquivo também encerra o último comando
+		// O fim do arquivo também encerra o último comando. O Literal vazio
+		// distingue este ';' do de uma quebra de linha, que tem "\n".
 		if l.insertsSemicolon() {
-			return token.Token{Type: token.Semicolon, Literal: "\n", Pos: pos}
+			return token.Token{Type: token.Semicolon, Literal: "", Pos: pos}
 		}
 		return token.Token{Type: token.EOF, Pos: pos}
 	case r == '\n':

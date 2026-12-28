@@ -384,5 +384,5 @@ func Example() {
 	// 2        ')'                    ")"
 	// 2        ';' ou fim de linha    "\n"
 	// 3        '}'                    "}"
-	// 3        ';' ou fim de linha    "\n"
+	// 3        ';' ou fim de linha    ""
 }
