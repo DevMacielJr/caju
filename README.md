@@ -42,6 +42,7 @@ escreva(conte(frutas))    # {"caju": 3, "manga": 1, "acerola": 1}
 - [Testes](#testes) e [integração contínua](#integração-contínua)
 - [Limitações e próximos passos](#limitações-e-próximos-passos)
 - [Como o projeto foi construído](#como-o-projeto-foi-construído)
+- [Licença](#licença)
 
 ## Como instalar e rodar
 
@@ -424,3 +425,7 @@ Em 11 etapas pequenas, cada uma com testes, revisão e commits próprios:
 - [x] 9. Fuzzing e cobertura de testes
 - [x] 10. Playground no navegador com WebAssembly
 - [x] 11. README final e revisão
+
+## Licença
+
+[MIT](LICENSE). O arquivo [`web/wasm_exec.js`](web/wasm_exec.js) vem do projeto Go e segue a licença BSD do Go, indicada no cabeçalho dele.
