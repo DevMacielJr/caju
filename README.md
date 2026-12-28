@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Já há o modo interativo (REPL), a execução de arquivos `.caju` e mensagens de erro com o trecho do código. Falta o playground no navegador. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Já há o modo interativo (REPL), a execução de arquivos `.caju`, mensagens de erro com o trecho do código e testes de fuzzing. Falta o playground no navegador. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -67,9 +67,42 @@ Chamadas até o erro, da mais recente para a mais antiga:
   fatorial, chamada na linha 8, coluna 9
 ```
 
+## Testes
+
+```bash
+go test ./...                                    # todos os testes
+go test -cover ./...                             # com a cobertura de cada pacote
+go test ./cmd/caju -update                       # regrava as saídas esperadas (.saida)
+go test ./internal/parser -run '^$' -fuzz FuzzParser -fuzztime 1m
+```
+
+São três tipos de teste:
+
+- **Testes de tabela** em cada pacote, um caso por linha, com a entrada e o resultado esperado.
+- **Testes golden** em [`cmd/caju`](cmd/caju): os [exemplos](examples) e os programas de [`testdata/erros`](cmd/caju/testdata/erros) rodam, e a saída é comparada com os arquivos `.saida`.
+- **Fuzzing**, com o fuzzer que vem no próprio `go test`. Ele parte de sementes (os exemplos e trechos de cada parte da gramática, em [`internal/fuzzseed`](internal/fuzzseed)) e as modifica milhões de vezes, procurando entradas que quebrem uma propriedade:
+
+| Alvo | Pacote | Propriedade conferida |
+| --- | --- | --- |
+| `FuzzLexer` | `internal/lexer` | Termina, as posições só avançam, todo erro tem mensagem |
+| `FuzzParser` | `internal/parser` | Não entra em pânico, no máximo 10 erros, e a ida e volta: `program.String()` analisa de novo e dá a mesma árvore |
+| `FuzzEval` | `internal/evaluator` | Não entra em pânico, todo erro é um `RuntimeError` com posição |
+| `FuzzReport` | `internal/diag` | Da análise até a mensagem formatada, todo relatório tem o trecho com o `^` |
+
+Uma entrada que faz um fuzzer falhar fica guardada em `testdata/fuzz` e passa a rodar em todo `go test`, como teste de regressão. No Windows, use `-parallel 2`: cada processo do fuzzer reserva 100 MB em disco na pasta temporária.
+
+A cobertura passa de 97%. O que falta são, na maioria, os `default:` defensivos dos `switch`, que nenhuma entrada alcança.
+
 ## Integração contínua
 
-A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.mod` está organizado e roda o `go vet`, os testes com o detector de condições de corrida (`-race`) e o golangci-lint. O `-race` precisa de cgo e de um compilador C, por isso só roda na CI.
+A cada push na `main` e a cada pull request, o GitHub Actions:
+
+- confere se o `go.mod` está organizado;
+- roda o `go vet`;
+- roda os testes com o detector de condições de corrida (`-race`), que precisa de cgo e de um compilador C e por isso só roda na CI;
+- falha se a cobertura total cair abaixo de 95%;
+- roda o golangci-lint;
+- roda cada fuzzer por 30 segundos, em paralelo. Se um falhar, o log mostra a entrada que causou a falha.
 
 ## Decisões técnicas
 
@@ -140,6 +173,16 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **A saída dos arquivos passa por um buffer:** sem ele, cada `escreva()` seria uma chamada ao sistema operacional. O `leia()` esvazia o buffer antes de esperar a resposta, para que a pergunta apareça, e o comando esvazia o buffer antes de mostrar um erro, para que a saída anterior venha antes da mensagem.
 - **Testes golden:** os exemplos e os programas de [`cmd/caju/testdata/erros`](cmd/caju/testdata/erros) rodam nos testes, e a saída é comparada com os arquivos `.saida`. Para atualizar depois de uma mudança intencional, use `go test ./cmd/caju -update` e confira o `git diff`.
 
+### Robustez: o que o fuzzing ensinou
+
+- **Limite de aninhamento no parser (1.000 níveis)** de parênteses, listas, blocos ou operadores em sequência. O parser e o avaliador descem um nível da recursão do Go por nível do código. Com um milhão de `(`, a pilha passaria de 1 GB e o processo cairia com um erro fatal, que nem `recover()` segura. Ao passar do limite, o parser registra um único erro e para de ler, em vez de acumular um erro por nível aberto. O Python recusa mais de 200 parênteses aninhados.
+- **Limites no avaliador** (`evaluator.Limits`): um texto tem no máximo 100 MB, e `intervalo()` cria no máximo 10 milhões de elementos. O limite de passos (voltas de laço mais chamadas de função) vem desligado. Os fuzzers o ligam, porque acham laços infinitos em segundos.
+- **`==` sem recursão:** a comparação guarda numa pilha os pares de elementos que faltam comparar. Uma lista com milhões de níveis, criada por `l = [l]` num laço, estourava a pilha do Go. Um teste reduz a pilha para 1 MB com `debug.SetMaxStack` para garantir que isso não volte.
+- **`escreva` de listas com limite:** depois de `a = [a, a]` repetido 30 vezes, a lista tem 31 objetos, mas o texto teria 2³⁰ cópias. A impressão para em 100 MB ou em 10.000 níveis e termina com `…`.
+- **O texto da AST é código Caju válido:** `strconv.Quote` foi trocado por `ast.Quote`, que só usa os escapes do Caju. Um dicionário ou uma função anônima no começo de um comando ganham parênteses. É o que permite a ida e volta do `FuzzParser`.
+- **No máximo 10 erros de sintaxe**, conferidos ao registrar cada erro. Antes, o limite só valia entre comandos, e o fuzzer achou um comando sozinho que gerava 11.
+- **Linhas longas no trecho do erro** aparecem cortadas em 80 caracteres em volta da coluna. Um arquivo gerado por outro programa pode ter uma linha de megabytes.
+
 ### Coleções e funções nativas
 
 - **Listas e dicionários são passados por referência**, como em Python: depois de `var b = a`, as duas variáveis são a mesma lista, e `adicione(b, 1)` também muda `a`. Copiar a cada atribuição seria mais seguro, mas lento e diferente das linguagens que o público do Caju vai encontrar depois.
@@ -176,6 +219,6 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - [x] 6. Funções, recursão e closures
 - [x] 7. Listas, dicionários e funções nativas
 - [x] 8. Mensagens de erro, REPL e execução de arquivos
-- [ ] 9. Fuzzing e cobertura de testes
+- [x] 9. Fuzzing e cobertura de testes
 - [ ] 10. Playground no navegador com WebAssembly
 - [ ] 11. README final e revisão
