@@ -142,3 +142,40 @@ func TestPosStatementsAndCollections(t *testing.T) {
 		}
 	}
 }
+
+func TestQuote(t *testing.T) {
+	tests := map[string]string{
+		"":                       `""`,
+		"ação":                   `"ação"`,
+		"a\nb\tc\rd":             `"a\nb\tc\rd"`,
+		`aspas " e barra \`:      `"aspas \" e barra \\"`,
+		"controle \x01 e \u00ad": "\"controle \x01 e \u00ad\"",
+	}
+	for in, want := range tests {
+		if got := Quote(in); got != want {
+			t.Errorf("Quote(%q) = %q, esperava %q", in, got, want)
+		}
+	}
+}
+
+// Um dicionário ou uma função anônima no começo de um comando ganham
+// parênteses, para não serem lidos de volta como bloco ou declaração.
+func TestExpressionStatementParens(t *testing.T) {
+	dict := &DictLiteral{}
+	fn := &FunctionLiteral{Body: &BlockStatement{}}
+	tests := []struct {
+		expr Expression
+		want string
+	}{
+		{dict, "({})"},
+		{fn, "(função() { })"},
+		{&CallExpression{Function: fn}, "(função() { }())"},
+		{&IndexExpression{Left: dict, Index: &IntegerLiteral{Token: token.Token{Literal: "0"}}}, "({}[0])"},
+		{&Identifier{Name: "x"}, "x"},
+	}
+	for _, tt := range tests {
+		if got := (&ExpressionStatement{Expression: tt.expr}).String(); got != tt.want {
+			t.Errorf("String() = %s, esperava %s", got, tt.want)
+		}
+	}
+}

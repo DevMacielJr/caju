@@ -7,7 +7,6 @@
 package ast
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/DevMacielJr/caju/internal/token"
@@ -66,7 +65,17 @@ type ExpressionStatement struct {
 
 func (s *ExpressionStatement) statementNode()      {}
 func (s *ExpressionStatement) Pos() token.Position { return s.Expression.Pos() }
-func (s *ExpressionStatement) String() string      { return s.Expression.String() }
+
+// String põe parênteses quando a expressão começa com '{' ou 'função'. Sem
+// eles, o texto seria lido de volta como um bloco ou uma declaração de
+// função, e não como um dicionário ou uma função anônima: ({"a": 1}).
+func (s *ExpressionStatement) String() string {
+	text := s.Expression.String()
+	if strings.HasPrefix(text, "{") || strings.HasPrefix(text, "função") {
+		return "(" + text + ")"
+	}
+	return text
+}
 
 // Identifier é o nome de uma variável ou função.
 type Identifier struct {
@@ -106,7 +115,34 @@ type StringLiteral struct {
 
 func (e *StringLiteral) expressionNode()     {}
 func (e *StringLiteral) Pos() token.Position { return e.Token.Pos }
-func (e *StringLiteral) String() string      { return strconv.Quote(e.Value) }
+func (e *StringLiteral) String() string      { return Quote(e.Value) }
+
+// Quote escreve um texto entre aspas como no código Caju, com os escapes
+// que o lexer entende: \n, \t, \r, \" e \\. O resto fica como está. O
+// strconv.Quote do Go não serve, porque usa escapes que o Caju não tem,
+// como \x01 e \u00ad: o texto não seria lido de volta igual.
+func Quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '\n':
+			b.WriteString(`\n`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
 
 // BooleanLiteral é verdadeiro ou falso.
 type BooleanLiteral struct {

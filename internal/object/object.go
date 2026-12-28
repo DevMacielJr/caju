@@ -156,7 +156,7 @@ func NativeBool(b bool) *Boolean {
 // O REPL usa Repr para que "1" e 1 não pareçam iguais.
 func Repr(obj Object) string {
 	if s, ok := obj.(*String); ok {
-		return strconv.Quote(s.Value)
+		return ast.Quote(s.Value)
 	}
 	return obj.Inspect()
 }
