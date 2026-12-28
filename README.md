@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Já há o modo interativo (REPL), a execução de arquivos `.caju`, mensagens de erro com o trecho do código e testes de fuzzing. Falta o playground no navegador. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Já há o modo interativo (REPL), a execução de arquivos `.caju`, mensagens de erro com o trecho do código, testes de fuzzing e um [playground](https://devmacieljr.github.io/caju/) no navegador. Falta a revisão final. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -49,6 +49,18 @@ caju> tamanho(nomes) * 10
 ```
 
 Enquanto falta um `}` ou o resto de uma expressão, o REPL mostra `...` e espera a próxima linha. Os comandos são `:ajuda`, `:limpar` (apaga as variáveis) e `:sair`. Ctrl+D, ou Ctrl+Z e Enter no Windows, também encerra.
+
+### Playground no navegador
+
+O [playground](https://devmacieljr.github.io/caju/) roda o interpretador no navegador, compilado para WebAssembly, sem servidor: o código não sai da máquina de quem o escreve. Ele tem os exemplos, uma caixa de entrada para `leia()`, o botão **Parar** e um link para compartilhar o código.
+
+Para rodá-lo localmente:
+
+```bash
+go run ./tools/site -serve    # gera em _site e serve em http://localhost:8080
+```
+
+Os detalhes estão em [`web/README.md`](web/README.md).
 
 ### Exemplos
 
@@ -102,7 +114,10 @@ A cada push na `main` e a cada pull request, o GitHub Actions:
 - roda os testes com o detector de condições de corrida (`-race`), que precisa de cgo e de um compilador C e por isso só roda na CI;
 - falha se a cobertura total cair abaixo de 95%;
 - roda o golangci-lint;
+- roda o `go vet` e os testes de [`cmd/caju-wasm`](cmd/caju-wasm) compilados para WebAssembly, dentro do Node, e confere a sintaxe dos arquivos JavaScript;
 - roda cada fuzzer por 30 segundos, em paralelo. Se um falhar, o log mostra a entrada que causou a falha.
+
+A cada push na `main`, outro workflow ([`pages.yml`](.github/workflows/pages.yml)) roda os testes, gera o site com `go run ./tools/site` e o publica no GitHub Pages.
 
 ## Decisões técnicas
 
@@ -183,6 +198,15 @@ A cada push na `main` e a cada pull request, o GitHub Actions:
 - **No máximo 10 erros de sintaxe**, conferidos ao registrar cada erro. Antes, o limite só valia entre comandos, e o fuzzer achou um comando sozinho que gerava 11.
 - **Linhas longas no trecho do erro** aparecem cortadas em 80 caracteres em volta da coluna. Um arquivo gerado por outro programa pode ter uma linha de megabytes.
 
+### Playground
+
+- **Um Web Worker novo por execução:** o interpretador roda fora da thread da página, e **Parar** chama `worker.terminate()`. Um laço infinito não tem como ser interrompido de dentro do Go, mas o navegador sempre consegue encerrar um worker. Começar cada execução num worker novo também garante que nada sobre da anterior. A alternativa seria o avaliador perguntar a cada passo se deve parar, o que custa tempo em todo programa.
+- **O módulo é compilado uma vez:** a página compila o `caju.wasm` (3 MB) ao abrir e manda o módulo pronto para cada worker. Criar um worker e instanciar o módulo leva milissegundos; compilar de novo levaria muito mais.
+- **A saída vai em lotes** de 8 KB ou a cada 50 ms (`internal/playground`). Uma mensagem por `escreva()` travaria a página num laço. A página mostra no máximo 1 milhão de caracteres e interrompe a execução se o programa passar disso.
+- **A lógica fica fora do código WebAssembly:** `cmd/caju-wasm` só liga o pacote `internal/playground` ao JavaScript. O pacote é testado no Go comum, a ponte é testada dentro do Node e o `worker.js` também roda no Node, com o `caju.wasm` de verdade (`tools/site`). Fica sem teste automático só a página (`app.js`).
+- **`wasm_exec.js` conferido byte a byte:** ele é copiado do Go 1.27.5 sem alterações, e o gerador do site para com um erro se ele não for o do Go que está compilando (veja [`web/README.md`](web/README.md#origem-do-wasm_execjs)).
+- **O link de compartilhar guarda o código depois do `#`**, codificado em Base64. Essa parte do endereço não é enviada ao servidor. O último código escrito também fica guardado no navegador (`localStorage`).
+
 ### Coleções e funções nativas
 
 - **Listas e dicionários são passados por referência**, como em Python: depois de `var b = a`, as duas variáveis são a mesma lista, e `adicione(b, 1)` também muda `a`. Copiar a cada atribuição seria mais seguro, mas lento e diferente das linguagens que o público do Caju vai encontrar depois.
@@ -220,5 +244,5 @@ A cada push na `main` e a cada pull request, o GitHub Actions:
 - [x] 7. Listas, dicionários e funções nativas
 - [x] 8. Mensagens de erro, REPL e execução de arquivos
 - [x] 9. Fuzzing e cobertura de testes
-- [ ] 10. Playground no navegador com WebAssembly
+- [x] 10. Playground no navegador com WebAssembly
 - [ ] 11. README final e revisão
