@@ -10,6 +10,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/DevMacielJr/caju/internal/ast"
 )
 
 // Type é o nome do tipo, como aparece nas mensagens de erro e, na etapa 7,
@@ -17,11 +19,12 @@ import (
 type Type string
 
 const (
-	IntegerType Type = "inteiro"
-	FloatType   Type = "decimal"
-	StringType  Type = "texto"
-	BooleanType Type = "lógico"
-	NullType    Type = "nulo"
+	IntegerType  Type = "inteiro"
+	FloatType    Type = "decimal"
+	StringType   Type = "texto"
+	BooleanType  Type = "lógico"
+	NullType     Type = "nulo"
+	FunctionType Type = "função"
 )
 
 // Object é qualquer valor do Caju.
@@ -86,6 +89,45 @@ type Null struct{}
 
 func (n *Null) Type() Type      { return NullType }
 func (n *Null) Inspect() string { return "nulo" }
+
+// Function é uma função criada pelo programa, com função nome(...) { } ou
+// função(...) { }.
+//
+// Env é o ambiente em que a função foi criada, e não o de quem a chama. É
+// isso que faz uma closure funcionar: a função "lembra" das variáveis que
+// existiam em volta dela, mesmo depois que o bloco onde foi criada terminou.
+//
+//	função contador() {
+//	    var total = 0
+//	    retorne função() {   // Env desta função contém total
+//	        total = total + 1
+//	        retorne total
+//	    }
+//	}
+type Function struct {
+	Parameters []*ast.Identifier
+	Body       *ast.BlockStatement
+	Env        *Environment
+	// Name é o nome da declaração, ou "" se a função for anônima
+	Name string
+}
+
+func (f *Function) Type() Type { return FunctionType }
+func (f *Function) Inspect() string {
+	if f.Name == "" {
+		return "<função anônima>"
+	}
+	return "<função " + f.Name + ">"
+}
+
+// Describe devolve como as mensagens de erro chamam a função: "a função
+// fatorial" ou "a função anônima".
+func (f *Function) Describe() string {
+	if f.Name == "" {
+		return "a função anônima"
+	}
+	return "a função " + f.Name
+}
 
 var (
 	True  = &Boolean{Value: true}

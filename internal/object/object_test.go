@@ -74,3 +74,17 @@ func TestEnvironment(t *testing.T) {
 		t.Error("Assign de uma variável inexistente deveria falhar")
 	}
 }
+
+func TestFunction(t *testing.T) {
+	named := &Function{Name: "fatorial"}
+	anon := &Function{}
+	if named.Type() != FunctionType {
+		t.Errorf("tipo: recebeu %s", named.Type())
+	}
+	if named.Inspect() != "<função fatorial>" || named.Describe() != "a função fatorial" {
+		t.Errorf("função com nome: Inspect %q, Describe %q", named.Inspect(), named.Describe())
+	}
+	if anon.Inspect() != "<função anônima>" || anon.Describe() != "a função anônima" {
+		t.Errorf("função anônima: Inspect %q, Describe %q", anon.Inspect(), anon.Describe())
+	}
+}
