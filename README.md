@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Faltam o REPL, a execução de arquivos e o playground. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa a linguagem toda: números, textos, lógicos, listas, dicionários, `se`, `enquanto`, `para`, funções com recursão e closures, e as funções nativas. Já há o modo interativo (REPL), a execução de arquivos `.caju` e mensagens de erro com o trecho do código. Falta o playground no navegador. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -22,11 +22,49 @@ escreva(fatorial(10))
 **Pré-requisito:** Go 1.21 ou mais recente. O `go.mod` pede o Go 1.27.5 (diretiva `toolchain`). Se a sua versão for mais antiga, o próprio comando `go` baixa a 1.27.5 na primeira execução, desde que `GOTOOLCHAIN` esteja com o valor padrão, `auto`.
 
 ```bash
-go run ./cmd/caju        # mostra a versão
+go run ./cmd/caju                          # abre o modo interativo (REPL)
+go run ./cmd/caju examples/fatorial.caju   # executa um arquivo
+go run ./cmd/caju -e "var x = 7; x // 2"   # executa e mostra o valor da última expressão
 go run ./cmd/caju -ast "1 + 2 * 3 == 7 e não falso"   # mostra a árvore sintática
-go run ./cmd/caju -e "var x = 7; x // 2"              # executa e mostra o valor da última expressão
-go test ./...            # roda os testes
-go vet ./...             # procura erros comuns
+go run ./cmd/caju -versao
+go test ./...                              # roda os testes
+go vet ./...                               # procura erros comuns
+```
+
+Para instalar o comando `caju`: `go install ./cmd/caju`. O executável vai para a pasta `bin` do `go env GOPATH`.
+
+O comando termina com código 0 quando tudo dá certo, 1 quando o programa Caju tem um erro e 2 quando o comando é usado errado ou o arquivo não abre.
+
+### Modo interativo
+
+```
+caju> var nomes = ["Ana", "Bia"]
+caju> para n em nomes {
+  ...     escreva("Olá,", n)
+  ... }
+Olá, Ana
+Olá, Bia
+caju> tamanho(nomes) * 10
+20
+```
+
+Enquanto falta um `}` ou o resto de uma expressão, o REPL mostra `...` e espera a próxima linha. Os comandos são `:ajuda`, `:limpar` (apaga as variáveis) e `:sair`. Ctrl+D, ou Ctrl+Z e Enter no Windows, também encerra.
+
+### Exemplos
+
+A pasta [`examples`](examples) tem programas completos: [`ola`](examples/ola.caju), [`fatorial`](examples/fatorial.caju), [`fibonacci`](examples/fibonacci.caju) (recursão, memorização com closure e laço), [`ordenacao`](examples/ordenacao.caju) (bolha, inserção e quicksort), [`closures`](examples/closures.caju), [`palavras`](examples/palavras.caju) (contagem com dicionário), [`primos`](examples/primos.caju) (crivo de Eratóstenes) e [`tabuada`](examples/tabuada.caju), que usa `leia()`. Ao lado de cada um, o arquivo `.saida` guarda a saída esperada.
+
+### Mensagens de erro
+
+```
+Erro de execução em fatorial.caju, linha 3, coluna 21:
+  3 |         retorne n * x
+    |                     ^
+A variável 'x' não foi declarada.
+
+Chamadas até o erro, da mais recente para a mais antiga:
+  fatorial, chamada na linha 5, coluna 17 (repetida 4 vezes)
+  fatorial, chamada na linha 8, coluna 9
 ```
 
 ## Integração contínua
@@ -90,6 +128,18 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **Sem `retorne`, a função devolve `nulo`.**
 - **Desempenho medido:** `go test ./internal/evaluator -bench Fibonacci -benchmem` calcula `fib(20)`, com 21.891 chamadas, em cerca de 8 ms. É a referência para otimizações futuras, como uma VM de bytecode.
 
+### Mensagens de erro, REPL e arquivos
+
+- **Apresentação separada da detecção:** o parser e o avaliador produzem só a posição e a mensagem. O pacote `diag` monta o texto: o cabeçalho, a linha com o `^`, a mensagem e o rastro. O terminal e o REPL usam o mesmo pacote, e o playground também vai usar.
+- **O `^` acompanha tabulações:** antes da coluna do erro, cada tabulação da linha é copiada para a linha do `^`, e o resto vira espaço. Assim os dois avançam igual, qualquer que seja a largura da tabulação no terminal.
+- **Erros no fim do arquivo apontam para o último caractere escrito.** Um `}` que falta é detectado no fim do arquivo, numa linha vazia. A mensagem aponta para o fim da última linha com código, que é onde o `}` deveria estar. Vários erros na mesma posição dividem um trecho só.
+- **Rastro das chamadas:** quando um erro sobe por uma função, a chamada se acrescenta ao rastro (`RuntimeError.Trace`). Isso só custa algo quando há erro. Chamadas repetidas seguidas, como as de uma recursão, viram uma linha; acima de 10 linhas, o resto é resumido. Uma recursão infinita mostra 2 linhas, e não 10.000.
+- **O REPL descobre sozinho quando a entrada continua:** a cada linha, ele analisa tudo o que foi digitado. Se o primeiro erro de sintaxe estiver exatamente no fim do texto, faltam linhas, e não há erro de verdade. Não é preciso contar chaves, e a regra vale para qualquer construção, como `1 +` ou `[1,`. Duas linhas em branco seguidas encerram uma entrada incompleta.
+- **No REPL, as linhas são contadas desde o início da sessão** (`lexer.NewAt`, `parser.ParseAt`). Um erro numa função digitada antes mostra a linha em que ela foi escrita, com o texto daquela linha. Uma diferença do Python: um `senão` numa entrada separada não se junta ao `se` anterior, que já foi executado. No REPL, escreva `} senão {` na mesma linha.
+- **`leia()` e o REPL leem do mesmo `bufio.Reader`.** Com dois buffers no mesmo terminal, um poderia guardar uma linha que era do outro.
+- **A saída dos arquivos passa por um buffer:** sem ele, cada `escreva()` seria uma chamada ao sistema operacional. O `leia()` esvazia o buffer antes de esperar a resposta, para que a pergunta apareça, e o comando esvazia o buffer antes de mostrar um erro, para que a saída anterior venha antes da mensagem.
+- **Testes golden:** os exemplos e os programas de [`cmd/caju/testdata/erros`](cmd/caju/testdata/erros) rodam nos testes, e a saída é comparada com os arquivos `.saida`. Para atualizar depois de uma mudança intencional, use `go test ./cmd/caju -update` e confira o `git diff`.
+
 ### Coleções e funções nativas
 
 - **Listas e dicionários são passados por referência**, como em Python: depois de `var b = a`, as duas variáveis são a mesma lista, e `adicione(b, 1)` também muda `a`. Copiar a cada atribuição seria mais seguro, mas lento e diferente das linguagens que o público do Caju vai encontrar depois.
@@ -125,7 +175,7 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - [x] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
 - [x] 6. Funções, recursão e closures
 - [x] 7. Listas, dicionários e funções nativas
-- [ ] 8. Mensagens de erro, REPL e execução de arquivos
+- [x] 8. Mensagens de erro, REPL e execução de arquivos
 - [ ] 9. Fuzzing e cobertura de testes
 - [ ] 10. Playground no navegador com WebAssembly
 - [ ] 11. README final e revisão
