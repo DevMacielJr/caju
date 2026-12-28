@@ -134,7 +134,13 @@ func New(l *lexer.Lexer) *Parser {
 
 // Parse é um atalho: analisa o código-fonte inteiro.
 func Parse(src string) (*ast.Program, []Error) {
-	p := New(lexer.New(src))
+	return ParseAt(src, 1)
+}
+
+// ParseAt é como Parse, mas conta as linhas a partir de firstLine (veja
+// lexer.NewAt).
+func ParseAt(src string, firstLine int) (*ast.Program, []Error) {
+	p := New(lexer.NewAt(src, firstLine))
 	program := p.ParseProgram()
 	return program, p.Errors()
 }

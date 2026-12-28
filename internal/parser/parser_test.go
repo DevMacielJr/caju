@@ -243,3 +243,10 @@ func Example() {
 	fmt.Println(program, errs)
 	// Output: (((1 + (2 * 3)) == 7) e (não falso)) []
 }
+
+func TestParseAt(t *testing.T) {
+	_, errs := ParseAt("1\n(2", 5)
+	if len(errs) != 1 || errs[0].Pos != (token.Position{Line: 6, Column: 3}) {
+		t.Errorf("erros: %v", errs)
+	}
+}

@@ -46,6 +46,15 @@ func New(input string) *Lexer {
 	return &Lexer{input: input, line: 1, column: 1, last: token.Semicolon}
 }
 
+// NewAt cria um lexer cuja primeira linha é firstLine, e não 1. O REPL usa
+// isso: cada entrada continua a numeração das anteriores, então um erro numa
+// função digitada antes aponta para a linha em que ela foi escrita.
+func NewAt(input string, firstLine int) *Lexer {
+	l := New(input)
+	l.line = firstLine
+	return l
+}
+
 // NextToken lê e devolve o próximo token.
 func (l *Lexer) NextToken() token.Token {
 	tok := l.scan()

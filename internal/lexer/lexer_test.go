@@ -386,3 +386,14 @@ func Example() {
 	// 3        '}'                    "}"
 	// 3        ';' ou fim de linha    ""
 }
+
+// NewAt continua a numeração de linhas a partir de outra linha, como no REPL.
+func TestNewAt(t *testing.T) {
+	l := NewAt("x\n  y", 10)
+	want := []token.Position{{Line: 10, Column: 1}, {Line: 10, Column: 2}, {Line: 11, Column: 3}}
+	for i, w := range want {
+		if tok := l.NextToken(); tok.Pos != w {
+			t.Errorf("token %d (%q) em %v, esperava %v", i, tok.Literal, tok.Pos, w)
+		}
+	}
+}
