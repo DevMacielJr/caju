@@ -70,6 +70,14 @@ func (e Error) Error() string {
 // próximos costumam ser consequência dos primeiros.
 const maxErrors = 10
 
+// maxNesting limita o aninhamento: parênteses, listas, blocos e operadores
+// em sequência. O parser e o avaliador descem um nível da recursão do Go por
+// nível do código; com um milhão de '(' a pilha do Go passaria de 1 GB, e o
+// processo cairia com um erro fatal, que nem recover() segura. O Python
+// recusa mais de 200 parênteses aninhados; 1.000 sobra para código escrito
+// por gente.
+const maxNesting = 1000
+
 type (
 	prefixParseFn func() ast.Expression
 	infixParseFn  func(left ast.Expression) ast.Expression
@@ -98,6 +106,12 @@ type Parser struct {
 
 	// end é como as mensagens chamam o fim do texto (veja ParseEntry)
 	end string
+
+	// nesting é o nível de aninhamento atual (veja maxNesting). Ao passar do
+	// limite, aborted faz o parser parar: os tokens seguintes viram EOF, e os
+	// níveis abertos terminam sem acrescentar um erro cada um.
+	nesting int
+	aborted bool
 
 	prefixFns map[token.Type]prefixParseFn
 	infixFns  map[token.Type]infixParseFn
@@ -162,6 +176,11 @@ func (p *Parser) Errors() []Error {
 }
 
 func (p *Parser) next() {
+	if p.aborted {
+		p.cur = token.Token{Type: token.EOF, Pos: p.cur.Pos}
+		p.peek = p.cur
+		return
+	}
 	p.cur = p.peek
 	if len(p.ahead) > 0 {
 		p.peek = p.ahead[0]
@@ -233,6 +252,11 @@ func (p *Parser) unexpectedPeekHint(expected, hint string) {
 // Como o lado direito usa a mesma precedência do operador, operadores do
 // mesmo nível associam à esquerda: 1 - 2 - 3 vira ((1 - 2) - 3).
 func (p *Parser) parseExpression(prec int) ast.Expression {
+	base := p.nesting
+	defer func() { p.nesting = base }()
+	if !p.enter() {
+		return nil
+	}
 	prefix, ok := p.prefixFns[p.cur.Type]
 	if !ok {
 		p.noPrefixError()
@@ -241,11 +265,33 @@ func (p *Parser) parseExpression(prec int) ast.Expression {
 	left := prefix()
 
 	for left != nil && prec < p.peekPrecedence() {
+		// Cada operador da sequência põe a expressão um nível mais fundo na
+		// árvore: 1 + 2 + 3 é ((1 + 2) + 3). Também conta para o limite
+		if !p.enter() {
+			return nil
+		}
 		infix := p.infixFns[p.peek.Type]
 		p.next()
 		left = infix(left)
 	}
 	return left
+}
+
+// enter desce um nível de aninhamento. Devolve false, depois de registrar o
+// erro e abortar a análise, se o limite foi passado. Quem chama restaura
+// p.nesting ao sair.
+func (p *Parser) enter() bool {
+	p.nesting++
+	if p.nesting <= maxNesting {
+		return true
+	}
+	if !p.aborted {
+		p.errorAt(p.cur.Pos, "o código está aninhado demais: o limite é de %d níveis "+
+			"de parênteses, blocos ou operadores em sequência. Divida-o em partes menores", maxNesting)
+		p.aborted = true
+		p.next()
+	}
+	return false
 }
 
 func (p *Parser) peekPrecedence() int {
@@ -520,7 +566,14 @@ func (p *Parser) parseParameters() ([]*ast.Identifier, bool) {
 	return params, true
 }
 
+// errorAt registra um erro. Depois de maxErrors, ou de abortar a análise,
+// os erros seguintes são descartados: conferir aqui, e não só entre um
+// comando e outro, garante o limite mesmo quando um comando sozinho gera
+// vários erros (o fuzzer achou um caso assim).
 func (p *Parser) errorAt(pos token.Position, format string, args ...any) {
+	if p.aborted || len(p.errors) >= maxErrors {
+		return
+	}
 	p.errors = append(p.errors, Error{Pos: pos, Msg: fmt.Sprintf(format, args...)})
 }
 

@@ -150,14 +150,17 @@ func (p *Parser) synchronize(depth int) {
 
 // parseBlock analisa { comandos }. Começa com cur no '{' e termina no '}'.
 func (p *Parser) parseBlock() *ast.BlockStatement {
+	base := p.nesting
+	defer func() { p.nesting = base }()
+	if !p.enter() {
+		return nil
+	}
 	block := &ast.BlockStatement{Token: p.cur}
 	p.next()
 	block.Statements = p.parseStatements(true)
 	if p.cur.Type != token.RBrace {
-		if len(p.errors) < maxErrors {
-			p.errorAt(p.cur.Pos, "esperava '}' para fechar o '{' da %v, encontrou %s",
-				block.Token.Pos, p.describe(p.cur))
-		}
+		p.errorAt(p.cur.Pos, "esperava '}' para fechar o '{' da %v, encontrou %s",
+			block.Token.Pos, p.describe(p.cur))
 		return nil
 	}
 	return block

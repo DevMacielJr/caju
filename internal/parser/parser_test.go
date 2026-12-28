@@ -265,3 +265,72 @@ func TestParseEntry(t *testing.T) {
 		t.Errorf("erros: %v", errs)
 	}
 }
+
+// Aninhamento demais vira um único erro, rápido, em vez de uma recursão que
+// derrubaria o processo.
+func TestNestingLimit(t *testing.T) {
+	deep := maxNesting + 1
+	tests := []struct {
+		name, src string
+	}{
+		{"parênteses", strings.Repeat("(", deep) + "1" + strings.Repeat(")", deep)},
+		{"listas", strings.Repeat("[", deep) + strings.Repeat("]", deep)},
+		{"operadores em sequência", "1" + strings.Repeat(" + 1", deep)},
+		{"prefixos", strings.Repeat("-", deep) + "1"},
+		{"blocos", strings.Repeat("{ ", deep) + strings.Repeat("} ", deep)},
+		{"se dentro de se", strings.Repeat("se verdadeiro { ", deep) + strings.Repeat("} ", deep)},
+		{"um milhão de parênteses", strings.Repeat("(", 1_000_000)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, errs := Parse(tt.src)
+			if len(errs) != 1 || !strings.HasPrefix(errs[0].Msg, "o código está aninhado demais") {
+				t.Errorf("erros: %v", errs)
+			}
+		})
+	}
+
+	// No limite, ainda funciona
+	ok := []string{
+		strings.Repeat("(", maxNesting-1) + "1" + strings.Repeat(")", maxNesting-1),
+		"1" + strings.Repeat(" + 1", maxNesting-2),
+		strings.Repeat("{ ", maxNesting) + strings.Repeat("} ", maxNesting),
+	}
+	for _, src := range ok {
+		if _, errs := Parse(src); len(errs) > 0 {
+			t.Errorf("%.30q...: %v", src, errs)
+		}
+	}
+	// Mil comandos seguidos não são aninhamento
+	if _, errs := Parse(strings.Repeat("x = (1 + 2)\n", 5000)); len(errs) > 0 {
+		t.Errorf("comandos seguidos: %v", errs)
+	}
+}
+
+// Casos que a cobertura mostrou sem teste no próprio pacote.
+func TestMoreParserCases(t *testing.T) {
+	// O limite atingido bem no operador, e não num parêntese
+	src := strings.Repeat("(", maxNesting-1) + "1 + 1" + strings.Repeat(")", maxNesting-1)
+	if _, errs := Parse(src); len(errs) != 1 || !strings.HasPrefix(errs[0].Msg, "o código está aninhado demais") {
+		t.Errorf("limite no operador: %v", errs)
+	}
+
+	// Dicionário em várias linhas
+	program, errs := Parse("var d = {\n  \"a\": 1,\n\n  \"b\": 2,\n}")
+	if len(errs) > 0 || program.String() != `var d = {"a": 1, "b": 2}` {
+		t.Errorf("dicionário em várias linhas: %v %v", program, errs)
+	}
+
+	tests := []struct{ src, want string }{
+		{"1" + strings.Repeat("0", 400) + ".0", "número decimal grande demais: 1000"},
+		{`var x "a"`, `esperava '=' depois de 'var x', encontrou o texto "a"`},
+		{"var x\n1", "esperava '=' depois de 'var x', encontrou o fim da linha"},
+		{"var x;", "esperava '=' depois de 'var x', encontrou ';'"},
+	}
+	for _, tt := range tests {
+		_, errs := Parse(tt.src)
+		if len(errs) == 0 || !strings.HasPrefix(errs[0].Msg, tt.want) {
+			t.Errorf("%.30q: esperava %q, recebeu %v", tt.src, tt.want, errs)
+		}
+	}
+}
