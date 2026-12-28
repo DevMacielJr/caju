@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O avaliador já executa números, textos, lógicos, variáveis, `se` e `enquanto`. Funções, listas e dicionários vêm a seguir. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa números, textos, lógicos, variáveis, `se`, `enquanto` e funções, com recursão e closures. Listas, dicionários e funções nativas vêm a seguir. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -78,6 +78,18 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **Escopo de bloco:** cada `{ }` cria um ambiente ligado ao de fora. Uma variável declarada num bloco some no fim dele e pode esconder outra de mesmo nome. Cada volta de um laço tem um ambiente novo. Declarar o mesmo nome duas vezes no mesmo bloco é um erro, e atribuir a um nome não declarado também, com a dica `var x = ...`.
 - **Decimais sempre com ponto:** `2.0`, e não `2`, para não se confundir com um inteiro. `0.1 + 0.2` aparece como `0.30000000000000004`, o valor real do `float64`.
 
+### Funções
+
+- **Funções são valores:** podem ser guardadas em variáveis, passadas como argumento e devolvidas por outras funções. `função nome(...) { }` é uma declaração; `função(...) { }` é uma expressão.
+- **Closures pelo ambiente de criação:** a função guarda o ambiente em que foi criada (`object.Function.Env`). Na chamada, o corpo roda num ambiente novo ligado a esse, e não ao de quem chamou. É o escopo léxico: uma função enxerga as variáveis de onde foi escrita, mesmo depois que esse bloco terminou. Por isso um contador criado por `contador()` guarda o próprio total, e dois contadores não se misturam.
+- **Recursão:** a declaração guarda a função no ambiente atual, e esse mesmo ambiente é o `Env` dela. Assim, ela enxerga o próprio nome. A recursão mútua funciona desde que as duas funções sejam declaradas antes da primeira chamada. Não há *hoisting*: chamar uma função antes da linha que a declara é um erro, como em Python.
+- **Limite de 10.000 chamadas aninhadas:** uma recursão sem condição de parada vira a mensagem "limite de 10000 chamadas aninhadas atingido", e não uma queda do programa. O Python usa 1.000; o Caju aceita mais, porque a pilha do Go cresce sob demanda.
+- **Número de argumentos conferido:** "a função f espera 2 argumentos, mas recebeu 1". Uma função anônima guardada com `var dobro = função(x) { ... }` ganha o nome da variável nessas mensagens.
+- **Ordem de avaliação fixa:** primeiro a expressão chamada, depois os argumentos, da esquerda para a direita.
+- **Parâmetros e corpo no mesmo escopo:** `var x` no corpo de `função f(x)` é um erro de declaração repetida, e não uma variável nova que esconde o parâmetro.
+- **Sem `retorne`, a função devolve `nulo`.**
+- **Desempenho medido:** `go test ./internal/evaluator -bench Fibonacci -benchmem` calcula `fib(20)`, com 21.891 chamadas, em cerca de 8 ms. É a referência para otimizações futuras, como uma VM de bytecode.
+
 ## Roteiro
 
 - [x] 1. Estrutura do projeto e integração contínua
@@ -85,7 +97,7 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - [x] 3. AST e Pratt parser de expressões
 - [x] 4. Parser de comandos
 - [x] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
-- [ ] 6. Funções, recursão e closures
+- [x] 6. Funções, recursão e closures
 - [ ] 7. Listas, dicionários e funções nativas
 - [ ] 8. Mensagens de erro, REPL e execução de arquivos
 - [ ] 9. Fuzzing e cobertura de testes
