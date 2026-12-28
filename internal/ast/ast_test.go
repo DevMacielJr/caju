@@ -74,3 +74,71 @@ func TestOperatorText(t *testing.T) {
 		t.Errorf("vírgula: recebeu %q", got)
 	}
 }
+
+func TestStringStatementsAndCollections(t *testing.T) {
+	x := &Identifier{Name: "x"}
+	one := &IntegerLiteral{Token: token.Token{Literal: "1"}}
+	body := &BlockStatement{Statements: []Statement{
+		&ReturnStatement{Value: x},
+	}}
+	fn := &FunctionLiteral{Parameters: []*Identifier{x, {Name: "y"}}, Body: body}
+	tests := []struct {
+		node Node
+		want string
+	}{
+		{&VarStatement{Name: x, Value: one}, "var x = 1"},
+		{&AssignStatement{Target: &IndexExpression{Left: x, Index: one}, Value: one}, "x[1] = 1"},
+		{&BlockStatement{}, "{ }"},
+		{&BlockStatement{Statements: []Statement{&BreakStatement{}, &ContinueStatement{}}},
+			"{ pare; continue }"},
+		{&IfStatement{Condition: x, Consequence: &BlockStatement{}}, "se x { }"},
+		{&IfStatement{Condition: x, Consequence: &BlockStatement{},
+			Alternative: &BlockStatement{}}, "se x { } senão { }"},
+		{&WhileStatement{Condition: x, Body: &BlockStatement{}}, "enquanto x { }"},
+		{&ForStatement{Variable: x, Iterable: &ListLiteral{}, Body: &BlockStatement{}},
+			"para x em [] { }"},
+		{&ReturnStatement{}, "retorne"},
+		{fn, "função(x, y) { retorne x }"},
+		{&FunctionStatement{Name: &Identifier{Name: "f"}, Function: fn},
+			"função f(x, y) { retorne x }"},
+		{&CallExpression{Function: x, Arguments: []Expression{one, x}}, "x(1, x)"},
+		{&ListLiteral{Elements: []Expression{one, x}}, "[1, x]"},
+		{&DictLiteral{}, "{}"},
+		{&DictLiteral{Pairs: []DictPair{{Key: x, Value: one}, {Key: one, Value: x}}},
+			"{x: 1, 1: x}"},
+	}
+	for _, tt := range tests {
+		if got := tt.node.String(); got != tt.want {
+			t.Errorf("%T: esperava %s, recebeu %s", tt.node, tt.want, got)
+		}
+	}
+}
+
+func TestPosStatementsAndCollections(t *testing.T) {
+	tok := at(5, 2)
+	x := &Identifier{Token: tok, Name: "x"}
+	fn := &FunctionLiteral{Token: tok, Body: &BlockStatement{}}
+	nodes := []Node{
+		&VarStatement{Token: tok},
+		&AssignStatement{Token: tok},
+		&BlockStatement{Token: tok},
+		&IfStatement{Token: tok},
+		&WhileStatement{Token: tok},
+		&ForStatement{Token: tok},
+		&FunctionStatement{Function: fn},
+		&ReturnStatement{Token: tok},
+		&BreakStatement{Token: tok},
+		&ContinueStatement{Token: tok},
+		fn,
+		// A chamada aponta para o início do que é chamado, e não para o '('
+		&CallExpression{Token: at(9, 9), Function: x},
+		&IndexExpression{Token: tok},
+		&ListLiteral{Token: tok},
+		&DictLiteral{Token: tok},
+	}
+	for _, n := range nodes {
+		if got := n.Pos(); got != tok.Pos {
+			t.Errorf("%T: esperava %v, recebeu %v", n, tok.Pos, got)
+		}
+	}
+}

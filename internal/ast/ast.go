@@ -190,3 +190,103 @@ func OperatorText(op token.Type) string {
 	}
 	return op.String()
 }
+
+// FunctionLiteral é uma função escrita como valor: função(a, b) { ... }.
+// A declaração função nome(...) { ... } usa este mesmo nó, dentro de um
+// FunctionStatement.
+type FunctionLiteral struct {
+	Token      token.Token // 'função'
+	Parameters []*Identifier
+	Body       *BlockStatement
+	// Name é o nome da declaração, ou "" se a função for anônima. Serve
+	// para as mensagens de erro, como "fatorial espera 1 argumento".
+	Name string
+}
+
+func (e *FunctionLiteral) expressionNode()     {}
+func (e *FunctionLiteral) Pos() token.Position { return e.Token.Pos }
+func (e *FunctionLiteral) String() string {
+	return "função" + e.signature()
+}
+
+// signature mostra os parâmetros e o corpo: (a, b) { ... }.
+func (e *FunctionLiteral) signature() string {
+	params := make([]string, len(e.Parameters))
+	for i, p := range e.Parameters {
+		params[i] = p.Name
+	}
+	return "(" + strings.Join(params, ", ") + ") " + e.Body.String()
+}
+
+// CallExpression é uma chamada de função: f(a, b).
+type CallExpression struct {
+	Token     token.Token // '('
+	Function  Expression
+	Arguments []Expression
+}
+
+func (e *CallExpression) expressionNode() {}
+
+// Pos aponta para o início da expressão chamada, e não para o '(': é o
+// que a mensagem "x não é uma função" deve destacar.
+func (e *CallExpression) Pos() token.Position { return e.Function.Pos() }
+func (e *CallExpression) String() string {
+	return e.Function.String() + "(" + joinExpressions(e.Arguments) + ")"
+}
+
+// IndexExpression é um acesso por índice ou chave: lista[0], dic["a"].
+type IndexExpression struct {
+	Token token.Token // '['
+	Left  Expression
+	Index Expression
+}
+
+func (e *IndexExpression) expressionNode()     {}
+func (e *IndexExpression) Pos() token.Position { return e.Token.Pos }
+func (e *IndexExpression) String() string {
+	return e.Left.String() + "[" + e.Index.String() + "]"
+}
+
+// ListLiteral é uma lista escrita no código: [1, 2, 3].
+type ListLiteral struct {
+	Token    token.Token // '['
+	Elements []Expression
+}
+
+func (e *ListLiteral) expressionNode()     {}
+func (e *ListLiteral) Pos() token.Position { return e.Token.Pos }
+func (e *ListLiteral) String() string {
+	return "[" + joinExpressions(e.Elements) + "]"
+}
+
+// DictPair é um par chave: valor de um dicionário.
+type DictPair struct {
+	Key   Expression
+	Value Expression
+}
+
+// DictLiteral é um dicionário escrito no código: {"a": 1, "b": 2}. Os pares
+// ficam em uma lista, e não em um map, para manter a ordem em que foram
+// escritos.
+type DictLiteral struct {
+	Token token.Token // '{'
+	Pairs []DictPair
+}
+
+func (e *DictLiteral) expressionNode()     {}
+func (e *DictLiteral) Pos() token.Position { return e.Token.Pos }
+func (e *DictLiteral) String() string {
+	pairs := make([]string, len(e.Pairs))
+	for i, pair := range e.Pairs {
+		pairs[i] = pair.Key.String() + ": " + pair.Value.String()
+	}
+	return "{" + strings.Join(pairs, ", ") + "}"
+}
+
+func joinExpressions(exprs []Expression) string {
+	parts := make([]string, len(exprs))
+	for i, e := range exprs {
+		parts[i] = e.String()
+	}
+	return strings.Join(parts, ", ")
+}
