@@ -48,7 +48,7 @@ func NewSource(name, text string) *Source {
 }
 
 // NextLine devolve o número da linha que o próximo Append vai ocupar. O
-// REPL passa esse número a parser.ParseAt antes de acrescentar a entrada.
+// REPL passa esse número a parser.ParseEntry antes de acrescentar a entrada.
 func (s *Source) NextLine() int {
 	return len(s.lines) + 1
 }

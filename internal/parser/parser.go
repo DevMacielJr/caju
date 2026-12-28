@@ -96,13 +96,18 @@ type Parser struct {
 	loopDepth  int
 	inFunction bool
 
+	// end é como as mensagens chamam o fim do texto (veja ParseEntry)
+	end string
+
 	prefixFns map[token.Type]prefixParseFn
 	infixFns  map[token.Type]infixParseFn
 }
 
+const endOfFile = "o fim do arquivo"
+
 // New cria um parser que lê os tokens do lexer.
 func New(l *lexer.Lexer) *Parser {
-	p := &Parser{l: l}
+	p := &Parser{l: l, end: endOfFile}
 
 	p.prefixFns = map[token.Type]prefixParseFn{
 		token.Ident:    p.parseIdentifier,
@@ -132,15 +137,21 @@ func New(l *lexer.Lexer) *Parser {
 	return p
 }
 
-// Parse é um atalho: analisa o código-fonte inteiro.
+// Parse é um atalho: analisa o código-fonte inteiro de um arquivo.
 func Parse(src string) (*ast.Program, []Error) {
-	return ParseAt(src, 1)
+	return parse(src, 1, endOfFile)
 }
 
-// ParseAt é como Parse, mas conta as linhas a partir de firstLine (veja
-// lexer.NewAt).
-func ParseAt(src string, firstLine int) (*ast.Program, []Error) {
+// ParseEntry analisa uma entrada do REPL. As linhas são contadas a partir
+// de firstLine (veja lexer.NewAt), e as mensagens chamam o fim do texto de
+// "o fim da entrada": no REPL não há arquivo.
+func ParseEntry(src string, firstLine int) (*ast.Program, []Error) {
+	return parse(src, firstLine, "o fim da entrada")
+}
+
+func parse(src string, firstLine int, end string) (*ast.Program, []Error) {
 	p := New(lexer.NewAt(src, firstLine))
+	p.end = end
 	program := p.ParseProgram()
 	return program, p.Errors()
 }
@@ -200,7 +211,7 @@ func (p *Parser) unexpectedPeekHint(expected, hint string) {
 		p.errorAtPeek("%s", p.peek.Literal)
 		return
 	}
-	msg := "esperava " + expected + ", encontrou " + describe(p.peek)
+	msg := "esperava " + expected + ", encontrou " + p.describe(p.peek)
 	if hint != "" {
 		msg += ". " + hint
 	}
@@ -250,7 +261,7 @@ func (p *Parser) noPrefixError() {
 		p.errorAt(p.cur.Pos, "%s", p.cur.Literal)
 		return
 	}
-	p.errorAt(p.cur.Pos, "esperava uma expressão, encontrou %s", describe(p.cur))
+	p.errorAt(p.cur.Pos, "esperava uma expressão, encontrou %s", p.describe(p.cur))
 }
 
 func (p *Parser) parseIdentifier() ast.Expression {
@@ -519,7 +530,7 @@ func (p *Parser) errorAtPeek(format string, args ...any) {
 
 // describe descreve um token para as mensagens de erro. Nomes, números e
 // textos mostram o próprio valor, que ajuda mais que só a categoria.
-func describe(tok token.Token) string {
+func (p *Parser) describe(tok token.Token) string {
 	switch {
 	case tok.Type == token.Ident:
 		return fmt.Sprintf("o nome '%s'", tok.Literal)
@@ -530,11 +541,11 @@ func describe(tok token.Token) string {
 	case tok.Type == token.Semicolon && tok.Literal == "\n":
 		return "o fim da linha"
 	case tok.Type == token.Semicolon && tok.Literal == "":
-		return "o fim do arquivo"
+		return p.end
 	case tok.Type == token.Semicolon:
 		return "';'"
 	case tok.Type == token.EOF:
-		return "o fim do arquivo"
+		return p.end
 	case tok.Type.IsKeyword():
 		return "a palavra reservada " + tok.Type.String()
 	default:

@@ -244,9 +244,24 @@ func Example() {
 	// Output: (((1 + (2 * 3)) == 7) e (não falso)) []
 }
 
-func TestParseAt(t *testing.T) {
-	_, errs := ParseAt("1\n(2", 5)
+// ParseEntry conta as linhas a partir de outra linha e chama o fim do texto
+// de "o fim da entrada", como o REPL precisa.
+func TestParseEntry(t *testing.T) {
+	_, errs := ParseEntry("1\n(2", 5)
 	if len(errs) != 1 || errs[0].Pos != (token.Position{Line: 6, Column: 3}) {
+		t.Fatalf("erros: %v", errs)
+	}
+	if want := "esperava ')' para fechar o '(' da linha 6, coluna 1, encontrou o fim da entrada"; errs[0].Msg != want {
+		t.Errorf("mensagem %q, esperava %q", errs[0].Msg, want)
+	}
+	// O ';' que o lexer insere no fim também é "o fim da entrada"
+	_, errs = ParseEntry("var x", 1)
+	if len(errs) != 1 || !strings.Contains(errs[0].Msg, "encontrou o fim da entrada") {
+		t.Errorf("erros: %v", errs)
+	}
+	// Parse continua falando de arquivo
+	_, errs = Parse("(2")
+	if len(errs) != 1 || !strings.HasSuffix(errs[0].Msg, "encontrou o fim do arquivo") {
 		t.Errorf("erros: %v", errs)
 	}
 }

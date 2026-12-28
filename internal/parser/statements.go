@@ -156,7 +156,7 @@ func (p *Parser) parseBlock() *ast.BlockStatement {
 	if p.cur.Type != token.RBrace {
 		if len(p.errors) < maxErrors {
 			p.errorAt(p.cur.Pos, "esperava '}' para fechar o '{' da %v, encontrou %s",
-				block.Token.Pos, describe(p.cur))
+				block.Token.Pos, p.describe(p.cur))
 		}
 		return nil
 	}

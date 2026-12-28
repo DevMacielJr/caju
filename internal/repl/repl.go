@@ -121,7 +121,7 @@ func (r *repl) loop() {
 // for falso: nesse caso, o REPL espera mais linhas.
 func (r *repl) eval(src string, force bool) bool {
 	first := r.source.NextLine()
-	program, errs := parser.ParseAt(src, first)
+	program, errs := parser.ParseEntry(src, first)
 	if len(errs) > 0 && !force && endsTooSoon(src, first, errs[0]) {
 		return false
 	}

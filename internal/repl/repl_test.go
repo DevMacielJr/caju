@@ -75,7 +75,7 @@ func TestErrors(t *testing.T) {
 
 	// O fim da entrada também encerra uma entrada incompleta
 	got = session("se verdadeiro {\n")
-	if !strings.Contains(got, "Esperava '}'") {
+	if !strings.Contains(got, "Esperava '}' para fechar o '{' da linha 1, coluna 15, encontrou o fim da entrada.") {
 		t.Errorf("fim no meio de um bloco:\n%s", got)
 	}
 
