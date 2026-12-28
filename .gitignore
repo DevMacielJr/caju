@@ -1,0 +1,14 @@
+# Binários gerados por go build
+/caju
+/caju.exe
+*.wasm
+
+# Relatórios de cobertura de testes
+*.out
+coverage.html
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+# Fim de linha LF no repositório e na cópia de trabalho, também no Windows.
+# Assim, os testes que comparam saídas não quebram por causa de \r\n.
+* text=auto eol=lf
+
+*.png binary
+*.wasm binary
