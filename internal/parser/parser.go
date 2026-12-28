@@ -1,10 +1,11 @@
 // Pacote parser transforma os tokens do lexer em uma árvore sintática.
 //
-// As expressões usam um Pratt parser (veja parseExpression): cada token tem
-// uma função para quando aparece no início de uma expressão (prefixo) e,
-// se for um operador, outra para quando aparece depois de um valor (infixo).
-// A precedência dos operadores fica em uma tabela, e não espalhada em uma
-// função de gramática para cada nível.
+// Os comandos (var, se, enquanto...) usam descida recursiva: cada comando tem
+// uma função, que lê os seus tokens na ordem da gramática (veja
+// statements.go). As expressões usam um Pratt parser (veja parseExpression):
+// cada token tem uma função para quando aparece no início de uma expressão
+// (prefixo) e, se for um operador, outra para quando aparece depois de um
+// valor (infixo). A precedência dos operadores fica em uma tabela.
 package parser
 
 import (
@@ -29,6 +30,7 @@ const (
 	sumPrec        // + -
 	productPrec    // * / // %
 	prefixPrec     // -x
+	callPrec       // f(x) e lista[i]
 )
 
 // precedences traz a precedência de cada operador infixo. Um token fora da
@@ -48,6 +50,10 @@ var precedences = map[token.Type]int{
 	token.Slash:       productPrec,
 	token.DoubleSlash: productPrec,
 	token.Percent:     productPrec,
+	// '(' e '[' depois de um valor são chamada e índice, os operadores mais
+	// fortes: -f(x) é -(f(x)), e não (-f)(x)
+	token.LParen:   callPrec,
+	token.LBracket: callPrec,
 }
 
 // Error é um erro de sintaxe com a sua posição.
@@ -70,12 +76,25 @@ type (
 )
 
 // Parser lê os tokens com dois tokens de visão: cur, o atual, e peek, o
-// próximo. Olhar um token à frente basta para a gramática do Caju.
+// próximo. Só o 'senão' em outra linha precisa olhar dois tokens à frente
+// (veja peekSecond).
 type Parser struct {
-	l      *lexer.Lexer
-	cur    token.Token
-	peek   token.Token
+	l    *lexer.Lexer
+	cur  token.Token
+	peek token.Token
+	// ahead guarda tokens já lidos do lexer além de peek
+	ahead  []token.Token
 	errors []Error
+
+	// braceDepth conta as chaves abertas até cur, inclusive. A recuperação
+	// de erros (synchronize) usa essa conta para achar o fim do comando.
+	braceDepth int
+
+	// loopDepth conta os laços em volta do ponto atual, e inFunction diz se
+	// ele está dentro de uma função. Servem para recusar 'pare' fora de um
+	// laço e 'retorne' fora de uma função.
+	loopDepth  int
+	inFunction bool
 
 	prefixFns map[token.Type]prefixParseFn
 	infixFns  map[token.Type]infixParseFn
@@ -86,21 +105,26 @@ func New(l *lexer.Lexer) *Parser {
 	p := &Parser{l: l}
 
 	p.prefixFns = map[token.Type]prefixParseFn{
-		token.Ident:  p.parseIdentifier,
-		token.Int:    p.parseInteger,
-		token.Float:  p.parseFloat,
-		token.String: p.parseString,
-		token.True:   p.parseBoolean,
-		token.False:  p.parseBoolean,
-		token.Null:   p.parseNull,
-		token.Minus:  p.parsePrefix,
-		token.Not:    p.parsePrefix,
-		token.LParen: p.parseGroup,
+		token.Ident:    p.parseIdentifier,
+		token.Int:      p.parseInteger,
+		token.Float:    p.parseFloat,
+		token.String:   p.parseString,
+		token.True:     p.parseBoolean,
+		token.False:    p.parseBoolean,
+		token.Null:     p.parseNull,
+		token.Minus:    p.parsePrefix,
+		token.Not:      p.parsePrefix,
+		token.LParen:   p.parseGroup,
+		token.LBracket: p.parseList,
+		token.LBrace:   p.parseDict,
+		token.Function: p.parseFunctionLiteral,
 	}
 	p.infixFns = make(map[token.Type]infixParseFn, len(precedences))
 	for typ := range precedences {
 		p.infixFns[typ] = p.parseInfix
 	}
+	p.infixFns[token.LParen] = p.parseCall
+	p.infixFns[token.LBracket] = p.parseIndex
 
 	// Lê dois tokens para preencher cur e peek
 	p.next()
@@ -122,69 +146,59 @@ func (p *Parser) Errors() []Error {
 
 func (p *Parser) next() {
 	p.cur = p.peek
-	p.peek = p.l.NextToken()
-}
-
-// ParseProgram analisa todos os comandos até o fim do arquivo. Depois de
-// um erro, continua no próximo comando, para relatar vários erros de uma vez.
-func (p *Parser) ParseProgram() *ast.Program {
-	program := &ast.Program{}
-	for p.cur.Type != token.EOF && len(p.errors) < maxErrors {
-		// Um ';' sozinho é um comando vazio
-		if p.cur.Type == token.Semicolon {
-			p.next()
-			continue
-		}
-		if stmt := p.parseStatement(); stmt != nil {
-			program.Statements = append(program.Statements, stmt)
-		} else {
-			p.synchronize()
-		}
-		p.next()
+	if len(p.ahead) > 0 {
+		p.peek = p.ahead[0]
+		p.ahead = p.ahead[1:]
+	} else {
+		p.peek = p.l.NextToken()
 	}
-	return program
-}
-
-// parseStatement analisa um comando a partir de cur. Ao terminar, cur é o
-// último token do comando. Devolve nil se houver erro.
-func (p *Parser) parseStatement() ast.Statement {
-	// Por enquanto, todo comando é uma expressão. var, se, enquanto e os
-	// outros comandos chegam na etapa 4.
-	return p.parseExpressionStatement()
-}
-
-func (p *Parser) parseExpressionStatement() ast.Statement {
-	expr := p.parseExpression(lowest)
-	if expr == nil {
-		return nil
-	}
-	if !p.expectEndOfStatement() {
-		return nil
-	}
-	return &ast.ExpressionStatement{Expression: expr}
-}
-
-// expectEndOfStatement confere se o comando termina depois de cur. Pega
-// erros como "1 2", em que falta um operador entre os valores.
-func (p *Parser) expectEndOfStatement() bool {
-	switch p.peek.Type {
-	case token.Semicolon, token.EOF:
-		return true
-	case token.Illegal:
-		p.errorAtPeek("%s", p.peek.Literal)
-		return false
+	// Todo token passa por cur exatamente uma vez, então este é o lugar
+	// certo para contar as chaves
+	switch p.cur.Type {
+	case token.LBrace:
+		p.braceDepth++
+	case token.RBrace:
+		p.braceDepth--
 	default:
-		p.errorAtPeek("esperava o fim do comando, encontrou %s", describe(p.peek))
-		return false
 	}
 }
 
-// synchronize descarta tokens até o fim do comando com erro. Assim, um erro
-// não provoca uma cascata de erros falsos nos tokens seguintes.
-func (p *Parser) synchronize() {
-	for p.cur.Type != token.Semicolon && p.cur.Type != token.EOF {
-		p.next()
+// peekSecond devolve o token depois de peek, sem avançar.
+func (p *Parser) peekSecond() token.Token {
+	if len(p.ahead) == 0 {
+		p.ahead = append(p.ahead, p.l.NextToken())
 	}
+	return p.ahead[0]
+}
+
+// expectPeek avança se o próximo token for do tipo esperado. Se não for,
+// registra o erro "esperava <tipo> <contexto>, encontrou <token>".
+func (p *Parser) expectPeek(typ token.Type, context string) bool {
+	if p.peek.Type == typ {
+		p.next()
+		return true
+	}
+	p.unexpectedPeek(typ.String() + " " + context)
+	return false
+}
+
+// unexpectedPeek registra que peek não era o esperado. Um token inválido
+// mostra a mensagem do lexer, que é mais específica.
+func (p *Parser) unexpectedPeek(expected string) {
+	p.unexpectedPeekHint(expected, "")
+}
+
+// unexpectedPeekHint é como unexpectedPeek, com uma dica no fim da mensagem.
+func (p *Parser) unexpectedPeekHint(expected, hint string) {
+	if p.peek.Type == token.Illegal {
+		p.errorAtPeek("%s", p.peek.Literal)
+		return
+	}
+	msg := "esperava " + expected + ", encontrou " + describe(p.peek)
+	if hint != "" {
+		msg += ". " + hint
+	}
+	p.errorAtPeek("%s", msg)
 }
 
 // parseExpression é o coração do Pratt parser.
@@ -317,13 +331,176 @@ func (p *Parser) parseGroup() ast.Expression {
 	if expr == nil {
 		return nil
 	}
-	if p.peek.Type != token.RParen {
-		p.errorAtPeek("esperava ')' para fechar o '(' da %v, encontrou %s",
-			open.Pos, describe(p.peek))
+	if !p.expectPeek(token.RParen, fmt.Sprintf("para fechar o '(' da %v", open.Pos)) {
 		return nil
 	}
-	p.next()
 	return expr
+}
+
+func (p *Parser) parseCall(function ast.Expression) ast.Expression {
+	call := &ast.CallExpression{Token: p.cur, Function: function}
+	args, ok := p.parseExpressionList(token.RParen, "na chamada")
+	if !ok {
+		return nil
+	}
+	call.Arguments = args
+	return call
+}
+
+func (p *Parser) parseIndex(left ast.Expression) ast.Expression {
+	expr := &ast.IndexExpression{Token: p.cur, Left: left}
+	p.next()
+	expr.Index = p.parseExpression(lowest)
+	if expr.Index == nil {
+		return nil
+	}
+	if !p.expectPeek(token.RBracket, "para fechar o índice") {
+		return nil
+	}
+	return expr
+}
+
+func (p *Parser) parseList() ast.Expression {
+	list := &ast.ListLiteral{Token: p.cur}
+	elements, ok := p.parseExpressionList(token.RBracket, "na lista")
+	if !ok {
+		return nil
+	}
+	list.Elements = elements
+	return list
+}
+
+// parseExpressionList analisa expressões separadas por vírgula até o token
+// end, como os argumentos de f(a, b) ou os elementos de [1, 2]. Aceita uma
+// vírgula no fim, o que facilita listas com um item por linha. Começa com
+// cur no '(' ou '[' e termina com cur em end.
+func (p *Parser) parseExpressionList(end token.Type, context string) ([]ast.Expression, bool) {
+	var list []ast.Expression
+	for p.peek.Type != end {
+		p.next()
+		expr := p.parseExpression(lowest)
+		if expr == nil {
+			return nil, false
+		}
+		list = append(list, expr)
+		if p.peek.Type != token.Comma {
+			break
+		}
+		p.next()
+	}
+	if !p.expectPeek(end, context) {
+		return nil, false
+	}
+	return list, true
+}
+
+// parseDict analisa {chave: valor, ...}. Dentro de chaves, o lexer insere
+// ';' no fim das linhas (são as mesmas chaves dos blocos), então um
+// dicionário em várias linhas tem ';' entre os pares. skipLineBreaks os
+// descarta.
+func (p *Parser) parseDict() ast.Expression {
+	dict := &ast.DictLiteral{Token: p.cur}
+	p.skipLineBreaks()
+	for p.peek.Type != token.RBrace {
+		p.next()
+		key := p.parseExpression(lowest)
+		if key == nil {
+			return nil
+		}
+		if !p.expectPeek(token.Colon, "depois da chave do dicionário") {
+			return nil
+		}
+		p.next()
+		value := p.parseExpression(lowest)
+		if value == nil {
+			return nil
+		}
+		dict.Pairs = append(dict.Pairs, ast.DictPair{Key: key, Value: value})
+
+		p.skipLineBreaks()
+		if p.peek.Type != token.Comma {
+			break
+		}
+		p.next()
+		p.skipLineBreaks()
+	}
+	if !p.expectPeek(token.RBrace, "para fechar o dicionário") {
+		return nil
+	}
+	return dict
+}
+
+// skipLineBreaks descarta os ';' que o lexer inseriu em quebras de linha.
+// Um ';' escrito no código não é descartado.
+func (p *Parser) skipLineBreaks() {
+	for p.peek.Type == token.Semicolon && p.peek.Literal == "\n" {
+		p.next()
+	}
+}
+
+// parseFunctionLiteral analisa a função anônima função(a, b) { ... }.
+func (p *Parser) parseFunctionLiteral() ast.Expression {
+	// Mesmo cuidado com nil e interfaces descrito em statements.go
+	if fn := p.parseFunction(p.cur); fn != nil {
+		return fn
+	}
+	return nil
+}
+
+// parseFunction analisa (parâmetros) { corpo }, parte comum à função anônima
+// e à declaração com nome. Começa com cur no token antes do '(' ('função' ou
+// o nome) e termina com cur no '}' do corpo.
+func (p *Parser) parseFunction(fnToken token.Token) *ast.FunctionLiteral {
+	fn := &ast.FunctionLiteral{Token: fnToken}
+	if !p.expectPeek(token.LParen, "para abrir os parâmetros da função") {
+		return nil
+	}
+	params, ok := p.parseParameters()
+	if !ok {
+		return nil
+	}
+	fn.Parameters = params
+
+	if !p.expectPeek(token.LBrace, "para abrir o corpo da função") {
+		return nil
+	}
+	// O corpo da função é um contexto novo: um 'pare' lá dentro não sai do
+	// laço que está em volta da função, e 'retorne' passa a valer.
+	savedLoop, savedFunc := p.loopDepth, p.inFunction
+	p.loopDepth, p.inFunction = 0, true
+	fn.Body = p.parseBlock()
+	p.loopDepth, p.inFunction = savedLoop, savedFunc
+	if fn.Body == nil {
+		return nil
+	}
+	return fn
+}
+
+// parseParameters analisa (a, b, c). Começa com cur no '(' e termina no ')'.
+func (p *Parser) parseParameters() ([]*ast.Identifier, bool) {
+	var params []*ast.Identifier
+	seen := map[string]bool{}
+	for p.peek.Type != token.RParen {
+		if p.peek.Type != token.Ident {
+			p.unexpectedPeek("o nome de um parâmetro")
+			return nil, false
+		}
+		p.next()
+		if seen[p.cur.Literal] {
+			p.errorAt(p.cur.Pos, "o parâmetro '%s' aparece mais de uma vez", p.cur.Literal)
+			return nil, false
+		}
+		seen[p.cur.Literal] = true
+		params = append(params, &ast.Identifier{Token: p.cur, Name: p.cur.Literal})
+		if p.peek.Type != token.Comma {
+			break
+		}
+		p.next()
+	}
+	if !p.expectPeek(token.RParen, "depois dos parâmetros") {
+		return nil, false
+	}
+	return params, true
 }
 
 func (p *Parser) errorAt(pos token.Position, format string, args ...any) {
@@ -337,20 +514,23 @@ func (p *Parser) errorAtPeek(format string, args ...any) {
 // describe descreve um token para as mensagens de erro. Nomes, números e
 // textos mostram o próprio valor, que ajuda mais que só a categoria.
 func describe(tok token.Token) string {
-	switch tok.Type {
-	case token.Ident:
+	switch {
+	case tok.Type == token.Ident:
 		return fmt.Sprintf("o nome '%s'", tok.Literal)
-	case token.Int, token.Float:
+	case tok.Type == token.Int || tok.Type == token.Float:
 		return fmt.Sprintf("o número %s", tok.Literal)
-	case token.String:
+	case tok.Type == token.String:
 		return fmt.Sprintf("o texto %q", tok.Literal)
-	case token.Semicolon:
-		if tok.Literal == "\n" {
-			return "o fim da linha"
-		}
-		return "';'"
-	case token.EOF:
+	case tok.Type == token.Semicolon && tok.Literal == "\n":
+		return "o fim da linha"
+	case tok.Type == token.Semicolon && tok.Literal == "":
 		return "o fim do arquivo"
+	case tok.Type == token.Semicolon:
+		return "';'"
+	case tok.Type == token.EOF:
+		return "o fim do arquivo"
+	case tok.Type.IsKeyword():
+		return "a palavra reservada " + tok.Type.String()
 	default:
 		return tok.Type.String()
 	}

@@ -188,7 +188,7 @@ func TestErrors(t *testing.T) {
 		{"erro do lexer depois de um valor", "1 ! 2",
 			[]string{"1:3: caractere inesperado '!'. Para negar, use 'não'"}},
 		{"palavra-chave no lugar de valor", "1 + enquanto",
-			[]string{"1:5: esperava uma expressão, encontrou 'enquanto'"}},
+			[]string{"1:5: esperava uma expressão, encontrou a palavra reservada 'enquanto'"}},
 		{"um erro por linha", "1 +\n* 2\n3 4\nok",
 			[]string{
 				"2:1: esperava uma expressão, encontrou '*'",
