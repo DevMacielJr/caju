@@ -1,0 +1,18 @@
+# Configuração do golangci-lint v2.
+version: "2"
+
+linters:
+  # "standard": errcheck, govet, ineffassign, staticcheck e unused
+  default: standard
+  enable:
+    # Marca switch sobre um tipo enumerado sem todos os casos,
+    # útil para os tipos de token e de nó da AST
+    - exhaustive
+  settings:
+    exhaustive:
+      # Um "default" conta como tratar os casos que faltam
+      default-signifies-exhaustive: true
+
+formatters:
+  enable:
+    - gofmt
