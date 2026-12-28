@@ -2,7 +2,7 @@
 
 Caju é uma linguagem de programação pequena, com palavras-chave em português, e um interpretador escrito em Go do zero, sem geradores de parser. O nome homenageia o caju, símbolo do Rio Grande do Norte.
 
-> 🚧 **Em construção.** O lexer e o parser estão prontos: o código já vira uma árvore sintática. A linguagem ainda não executa programas. Veja o [roteiro](#roteiro).
+> 🚧 **Em construção.** O avaliador já executa números, textos, lógicos, variáveis, `se` e `enquanto`. Funções, listas e dicionários vêm a seguir. Veja o [roteiro](#roteiro).
 
 ## Como a linguagem vai ser
 
@@ -24,6 +24,7 @@ escreva(fatorial(10))
 ```bash
 go run ./cmd/caju        # mostra a versão
 go run ./cmd/caju -ast "1 + 2 * 3 == 7 e não falso"   # mostra a árvore sintática
+go run ./cmd/caju -e "var x = 7; x // 2"              # executa e mostra o valor da última expressão
 go test ./...            # roda os testes
 go vet ./...             # procura erros comuns
 ```
@@ -63,13 +64,27 @@ A cada push na `main` e a cada pull request, o GitHub Actions confere se o `go.m
 - **`{` no início de um comando abre um bloco:** um dicionário só aparece onde se espera um valor, como em `var d = {}`.
 - **Vários erros por vez:** depois de um erro, o parser descarta o resto do comando e continua no seguinte. Assim, um erro não gera uma cascata de erros falsos. Para achar o fim do comando, o parser conta as chaves abertas: o `}` de um dicionário ou de uma função escrita no meio do comando não é confundido com o fim do bloco. Um erro dentro de um bloco fica contido nele. A lista para em 10 erros.
 
+### Avaliador
+
+- **Tree-walking:** o avaliador percorre a árvore e avalia cada nó recursivamente. Expressões devolvem valores; comandos devolvem um *fluxo*: seguir, `pare`, `continue` ou `retorne`. Esse fluxo sobe pela árvore até o laço ou a função que o trata, sem usar exceções nem pânico.
+- **Erros em vez de surpresas:**
+  - **Inteiros de 64 bits com conferência de estouro:** em Go, o maior inteiro mais 1 vira o menor negativo, em silêncio. No Caju, isso é um erro com a posição do operador. Decimais que passam do limite do `float64` também.
+  - **`se` e `enquanto` só aceitam lógicos:** `se 0 { }` é um erro com a dica "Use uma comparação, como x != 0". `e`, `ou` e `não` também exigem lógicos.
+  - **Tipos não se misturam em silêncio:** `"idade: " + 20` é um erro, e não `"idade: 20"`. Só inteiros e decimais se combinam: `1 + 2.5` é `3.5`.
+- **Divisão como em Python:** `/` sempre dá decimal (`7 / 2` é `3.5`, `6 / 2` é `3.0`). `//` divide e arredonda para baixo, e não em direção ao zero como o `/` do Go: `-7 // 2` é `-4`. O resto `%` tem o sinal do divisor: `-7 % 2` é `1`. Assim, `a == (a // b) * b + a % b` vale sempre, e um teste confere essa identidade.
+- **Igualdade entre tipos:** `1 == 1.0` é verdadeiro, mas `1 == "1"` é falso, e não um erro. Dois inteiros se comparam como inteiros, sem passar por `float64`, que não representa exatamente todo inteiro acima de 2⁵³.
+- **Textos comparados pela ordem Unicode:** `"B" < "a"` e `"z" < "á"`. Uma comparação que respeite o português fica para depois.
+- **Curto-circuito:** em `falso e x`, o `x` nem é avaliado.
+- **Escopo de bloco:** cada `{ }` cria um ambiente ligado ao de fora. Uma variável declarada num bloco some no fim dele e pode esconder outra de mesmo nome. Cada volta de um laço tem um ambiente novo. Declarar o mesmo nome duas vezes no mesmo bloco é um erro, e atribuir a um nome não declarado também, com a dica `var x = ...`.
+- **Decimais sempre com ponto:** `2.0`, e não `2`, para não se confundir com um inteiro. `0.1 + 0.2` aparece como `0.30000000000000004`, o valor real do `float64`.
+
 ## Roteiro
 
 - [x] 1. Estrutura do projeto e integração contínua
 - [x] 2. Tokens e lexer
 - [x] 3. AST e Pratt parser de expressões
 - [x] 4. Parser de comandos
-- [ ] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
+- [x] 5. Avaliador: valores, operadores, variáveis e controle de fluxo
 - [ ] 6. Funções, recursão e closures
 - [ ] 7. Listas, dicionários e funções nativas
 - [ ] 8. Mensagens de erro, REPL e execução de arquivos
