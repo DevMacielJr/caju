@@ -32,6 +32,11 @@ import (
 // mostrar todas esconderia a mensagem que importa.
 const maxTraceLines = 10
 
+// snippetWidth é quantos caracteres da linha do erro aparecem, no máximo.
+// Uma linha mais longa, como a de um arquivo gerado por outro programa,
+// aparece cortada em volta da coluna, com … nas pontas.
+const snippetWidth = 80
+
 // Source guarda o código-fonte dividido em linhas, para mostrar o trecho de
 // cada erro.
 type Source struct {
@@ -167,12 +172,12 @@ func (s *Source) blankFrom(pos token.Position) bool {
 // coluna é copiada para a linha do ^, para que os dois avancem igual no
 // terminal. Caracteres largos, como emojis, ainda podem desalinhar o ^.
 func (s *Source) snippet(pos token.Position) string {
-	line := s.Line(pos.Line)
+	line, column := crop([]rune(s.Line(pos.Line)), pos.Column)
 	num := strconv.Itoa(pos.Line)
 	var pad strings.Builder
 	col := 1
 	for _, r := range line {
-		if col >= pos.Column {
+		if col >= column {
 			break
 		}
 		if r == '\t' {
@@ -182,11 +187,31 @@ func (s *Source) snippet(pos token.Position) string {
 		}
 		col++
 	}
-	for ; col < pos.Column; col++ {
+	for ; col < column; col++ {
 		pad.WriteByte(' ')
 	}
 	gutter := strings.Repeat(" ", len(num))
-	return fmt.Sprintf("  %s | %s\n  %s | %s^\n", num, line, gutter, pad.String())
+	return fmt.Sprintf("  %s | %s\n  %s | %s^\n", num, string(line), gutter, pad.String())
+}
+
+// crop corta uma linha longa em volta da coluna e devolve o trecho com a
+// coluna correspondente dentro dele. O … conta como um caractere.
+func crop(line []rune, column int) ([]rune, int) {
+	if len(line) <= snippetWidth {
+		return line, column
+	}
+	start := max(0, min(column-1-snippetWidth/2, len(line)-snippetWidth))
+	end := min(len(line), start+snippetWidth)
+	out := append([]rune(nil), line[start:end]...)
+	column -= start
+	if start > 0 {
+		out = append([]rune{'…'}, out...)
+		column++
+	}
+	if end < len(line) {
+		out = append(out, '…')
+	}
+	return out, column
 }
 
 // formatTrace mostra as chamadas do rastro. Chamadas seguidas iguais, como

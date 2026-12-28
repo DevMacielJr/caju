@@ -45,6 +45,15 @@ func TestSnippet(t *testing.T) {
 		{"tabulações copiadas", "\t\tx", pos(1, 3), "  1 | \t\tx\n    | \t\t^\n"},
 		{"caracteres acentuados contam um", "\"ação\" + x", pos(1, 10), "  1 | \"ação\" + x\n    |          ^\n"},
 		{"depois do fim da linha", "abc", pos(1, 6), "  1 | abc\n    |      ^\n"},
+		{"linha longa cortada no começo", strings.Repeat("a", 100) + "X" + strings.Repeat("b", 100), pos(1, 101),
+			"  1 | …" + strings.Repeat("a", 40) + "X" + strings.Repeat("b", 39) + "…\n" +
+				"    | " + strings.Repeat(" ", 41) + "^\n"},
+		{"linha longa com erro no começo", "X" + strings.Repeat("b", 100), pos(1, 1),
+			"  1 | X" + strings.Repeat("b", 79) + "…\n    | ^\n"},
+		{"linha longa com erro no fim", strings.Repeat("a", 100) + "X", pos(1, 101),
+			"  1 | …" + strings.Repeat("a", 79) + "X\n    | " + strings.Repeat(" ", 80) + "^\n"},
+		{"linha longa, erro depois do fim", strings.Repeat("a", 100), pos(1, 101),
+			"  1 | …" + strings.Repeat("a", 80) + "\n    | " + strings.Repeat(" ", 81) + "^\n"},
 		{"linha com dois dígitos", strings.Repeat("\n", 11) + "x", pos(12, 1), "  12 | x\n     | ^\n"},
 	}
 	for _, tt := range tests {
