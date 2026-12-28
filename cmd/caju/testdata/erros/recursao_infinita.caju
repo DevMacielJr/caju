@@ -1,0 +1,4 @@
+função conte(n) {
+    retorne conte(n + 1)
+}
+conte(0)

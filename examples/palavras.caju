@@ -1,0 +1,33 @@
+# Conta quantas vezes cada palavra aparece em um texto, com um dicionário.
+
+função separe(texto_original) {
+    var palavras = []
+    var atual = ""
+    para c em texto_original + " " {
+        se c == " " ou c == "," ou c == "." {
+            se atual != "" {
+                adicione(palavras, atual)
+                atual = ""
+            }
+        } senão {
+            atual = atual + c
+        }
+    }
+    retorne palavras
+}
+
+var frase = "o caju é do nordeste, o caju é doce. o caju dá castanha"
+var contagem = {}
+para palavra em separe(frase) {
+    se contém(contagem, palavra) {
+        contagem[palavra] = contagem[palavra] + 1
+    } senão {
+        contagem[palavra] = 1
+    }
+}
+
+# Os dicionários mantêm a ordem em que as chaves foram inseridas
+para palavra em contagem {
+    escreva(palavra, "→", contagem[palavra])
+}
+escreva(tamanho(contagem), "palavras diferentes")

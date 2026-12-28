@@ -1,0 +1,4 @@
+Erro de execução em testdata/erros/texto_mais_numero.caju, linha 2, coluna 19:
+  2 | escreva("Idade: " + idade)
+    |                   ^
+Não é possível somar texto ("Idade: ") e inteiro (20). Para juntar, converta o número com texto(), como "idade: " + texto(20).

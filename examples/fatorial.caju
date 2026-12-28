@@ -1,0 +1,24 @@
+# Fatorial de duas formas: com recursão e com um laço.
+
+função fatorial(n) {
+    se n <= 1 {
+        retorne 1
+    }
+    retorne n * fatorial(n - 1)
+}
+
+função fatorial_com_laco(n) {
+    var resultado = 1
+    para i em intervalo(2, n + 1) {
+        resultado = resultado * i
+    }
+    retorne resultado
+}
+
+# 20! é o maior fatorial que cabe em um inteiro de 64 bits; 21! daria
+# o erro "o resultado passa do limite dos inteiros"
+para n em [0, 1, 5, 10, 20] {
+    escreva(texto(n) + "! =", fatorial(n))
+}
+
+escreva("As duas formas concordam:", fatorial(15) == fatorial_com_laco(15))

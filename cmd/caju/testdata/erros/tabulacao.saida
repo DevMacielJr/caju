@@ -1,0 +1,7 @@
+Erro de execução em testdata/erros/tabulacao.caju, linha 6, coluna 15:
+  6 | 	retorne soma / tamanho(lista)
+    | 	             ^
+Divisão por zero.
+
+Chamadas até o erro, da mais recente para a mais antiga:
+  media, chamada na linha 8, coluna 9

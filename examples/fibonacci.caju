@@ -1,0 +1,45 @@
+# A sequência de Fibonacci de três formas, da mais lenta para a mais rápida.
+
+# 1. Recursão direta: simples, mas recalcula os mesmos valores muitas vezes.
+# fib(25) faz mais de 240 mil chamadas.
+função fib(n) {
+    se n < 2 {
+        retorne n
+    }
+    retorne fib(n - 1) + fib(n - 2)
+}
+
+# 2. Memorização: um dicionário guarda os valores já calculados. A função
+# interna é uma closure: enxerga a variável memo de quem a criou.
+função crie_fib_memorizada() {
+    var memo = {0: 0, 1: 1}
+    função calcule(n) {
+        se não contém(memo, n) {
+            memo[n] = calcule(n - 1) + calcule(n - 2)
+        }
+        retorne memo[n]
+    }
+    retorne calcule
+}
+
+# 3. Laço: só guarda os dois últimos valores.
+função fib_com_laco(n) {
+    var a = 0
+    var b = 1
+    para i em intervalo(n) {
+        var proximo = a + b
+        a = b
+        b = proximo
+    }
+    retorne a
+}
+
+var primeiros = []
+para i em intervalo(15) {
+    adicione(primeiros, fib(i))
+}
+escreva("Os 15 primeiros:", primeiros)
+
+var fib_rapida = crie_fib_memorizada()
+escreva("fib(25) =", fib(25), "=", fib_rapida(25), "=", fib_com_laco(25))
+escreva("fib(90) =", fib_rapida(90))

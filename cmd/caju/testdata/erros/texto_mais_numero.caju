@@ -1,0 +1,2 @@
+var idade = 20
+escreva("Idade: " + idade)

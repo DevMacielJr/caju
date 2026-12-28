@@ -1,0 +1,17 @@
+Erro de execução em testdata/erros/rastro_longo.caju, linha 7, coluna 13:
+  7 |     retorne par(n + 1)
+    |             ^
+Limite de 10000 chamadas aninhadas atingido. Uma recursão sem condição de parada pode causar isso.
+
+Chamadas até o erro, da mais recente para a mais antiga:
+  impar, chamada na linha 4, coluna 13
+  par, chamada na linha 7, coluna 13
+  impar, chamada na linha 4, coluna 13
+  par, chamada na linha 7, coluna 13
+  impar, chamada na linha 4, coluna 13
+  par, chamada na linha 7, coluna 13
+  impar, chamada na linha 4, coluna 13
+  par, chamada na linha 7, coluna 13
+  impar, chamada na linha 4, coluna 13
+  par, chamada na linha 7, coluna 13
+  ... e mais 9990 chamadas

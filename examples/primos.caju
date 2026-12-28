@@ -1,0 +1,32 @@
+# O crivo de Eratóstenes: os números primos até um limite.
+
+função primos_ate(limite) {
+    var eh_primo = []
+    para i em intervalo(limite + 1) {
+        adicione(eh_primo, verdadeiro)
+    }
+    eh_primo[0] = falso
+    eh_primo[1] = falso
+
+    var i = 2
+    enquanto i * i <= limite {
+        se eh_primo[i] {
+            # Os múltiplos de i, a partir de i * i, não são primos
+            para multiplo em intervalo(i * i, limite + 1, i) {
+                eh_primo[multiplo] = falso
+            }
+        }
+        i = i + 1
+    }
+
+    var primos = []
+    para n em intervalo(limite + 1) {
+        se eh_primo[n] {
+            adicione(primos, n)
+        }
+    }
+    retorne primos
+}
+
+escreva(primos_ate(50))
+escreva("Há", tamanho(primos_ate(10000)), "primos até 10000")

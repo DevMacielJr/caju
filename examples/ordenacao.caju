@@ -1,0 +1,72 @@
+# Três algoritmos de ordenação. Listas são passadas por referência: as duas
+# primeiras funções mudam a própria lista. O quicksort cria listas novas.
+
+função ordene_bolha(lista) {
+    var n = tamanho(lista)
+    para i em intervalo(n) {
+        var trocou = falso
+        para j em intervalo(n - 1 - i) {
+            se lista[j] > lista[j + 1] {
+                var temp = lista[j]
+                lista[j] = lista[j + 1]
+                lista[j + 1] = temp
+                trocou = verdadeiro
+            }
+        }
+        # Uma volta sem trocas: a lista já está em ordem
+        se não trocou {
+            pare
+        }
+    }
+}
+
+função ordene_insercao(lista) {
+    para i em intervalo(1, tamanho(lista)) {
+        var atual = lista[i]
+        var j = i - 1
+        enquanto j >= 0 e lista[j] > atual {
+            lista[j + 1] = lista[j]
+            j = j - 1
+        }
+        lista[j + 1] = atual
+    }
+}
+
+função quicksort(lista) {
+    se tamanho(lista) <= 1 {
+        retorne lista
+    }
+    var pivo = lista[0]
+    var menores = []
+    var maiores = []
+    para x em intervalo(1, tamanho(lista)) {
+        se lista[x] < pivo {
+            adicione(menores, lista[x])
+        } senão {
+            adicione(maiores, lista[x])
+        }
+    }
+    var resultado = quicksort(menores)
+    adicione(resultado, pivo)
+    para x em quicksort(maiores) {
+        adicione(resultado, x)
+    }
+    retorne resultado
+}
+
+var original = [38, 27, 43, 3, 9, 82, 10, 3]
+
+var a = [38, 27, 43, 3, 9, 82, 10, 3]
+ordene_bolha(a)
+escreva("Bolha:   ", a)
+
+var b = [38, 27, 43, 3, 9, 82, 10, 3]
+ordene_insercao(b)
+escreva("Inserção:", b)
+
+escreva("Quicksort:", quicksort(original))
+escreva("Original: ", original)
+escreva("Iguais?", a == b e b == quicksort(original))
+
+# Textos se comparam em ordem alfabética (pelo código de cada caractere)
+escreva(quicksort(["caju", "acerola", "mangaba", "cajá"]))

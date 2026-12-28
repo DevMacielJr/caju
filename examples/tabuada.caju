@@ -1,0 +1,16 @@
+# Lê um número e mostra a tabuada. Para testar sem digitar:
+#   echo 7 | go run ./cmd/caju examples/tabuada.caju
+
+var resposta = leia("Tabuada de qual número? ")
+enquanto resposta != nulo e resposta == "" {
+    resposta = leia("Digite um número: ")
+}
+se resposta == nulo {
+    escreva("Nenhum número digitado.")
+} senão {
+    var n = inteiro(resposta)
+    escreva()
+    para i em intervalo(1, 11) {
+        escreva(n, "x", i, "=", n * i)
+    }
+}

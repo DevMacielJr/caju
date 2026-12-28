@@ -1,0 +1,5 @@
+Erro de sintaxe em testdata/erros/fim_do_arquivo.caju, linha 3, coluna 32:
+  3 |         escreva("Olá, " + nome)
+    |                                ^
+Esperava '}' para fechar o '{' da linha 2, coluna 19, encontrou o fim do arquivo.
+Esperava '}' para fechar o '{' da linha 1, coluna 23, encontrou o fim do arquivo.

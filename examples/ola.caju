@@ -1,0 +1,12 @@
+# O primeiro programa: variáveis, textos e escreva.
+var nome = "Caju"
+var ano = 2026
+
+escreva("Olá,", nome + "!")
+escreva("Em", ano, "o Caju tem", tamanho(nome), "letras no nome.")
+
+# Para juntar texto e número com +, converta o número com texto()
+escreva("Ano que vem: " + texto(ano + 1))
+
+# / sempre dá decimal; // é a divisão inteira, e % o resto
+escreva(7 / 2, 7 // 2, 7 % 2)

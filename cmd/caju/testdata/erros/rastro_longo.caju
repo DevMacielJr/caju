@@ -1,0 +1,9 @@
+# Duas funções que se chamam sem parar: o rastro mostra as 10 primeiras
+# chamadas e resume o resto.
+função par(n) {
+    retorne impar(n + 1)
+}
+função impar(n) {
+    retorne par(n + 1)
+}
+par(0)

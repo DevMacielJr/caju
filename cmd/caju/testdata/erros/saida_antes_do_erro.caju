@@ -1,0 +1,5 @@
+var notas = {"ana": 9, "bia": 7}
+escreva("Ana:", notas["ana"])
+escreva("Bia:", notas["bia"])
+escreva("Caio:", notas["caio"])
+escreva("esta linha não aparece")

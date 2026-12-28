@@ -1,0 +1,6 @@
+Ana: 9
+Bia: 7
+Erro de execução em testdata/erros/saida_antes_do_erro.caju, linha 4, coluna 23:
+  4 | escreva("Caio:", notas["caio"])
+    |                       ^
+A chave "caio" não existe no dicionário. Use contém(dicionário, chave) para conferir antes.

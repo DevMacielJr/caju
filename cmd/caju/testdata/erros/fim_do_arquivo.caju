@@ -1,0 +1,5 @@
+função saudacao(nome) {
+    se nome != "" {
+        escreva("Olá, " + nome)
+
+

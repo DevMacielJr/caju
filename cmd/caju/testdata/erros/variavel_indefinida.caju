@@ -1,0 +1,13 @@
+função area(largura) {
+    retorne largura * altura
+}
+
+função relatorio(lados) {
+    var total = 0
+    para lado em lados {
+        total = total + area(lado)
+    }
+    retorne total
+}
+
+escreva(relatorio([1, 2, 3]))

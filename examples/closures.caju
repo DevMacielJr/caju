@@ -1,0 +1,50 @@
+# Funções são valores: podem ser guardadas, passadas e devolvidas.
+
+# Cada contador guarda o próprio total, no ambiente em que foi criado
+função crie_contador() {
+    var total = 0
+    retorne função() {
+        total = total + 1
+        retorne total
+    }
+}
+
+var a = crie_contador()
+var b = crie_contador()
+a()
+a()
+escreva("a:", a(), "b:", b())
+
+# Funções que recebem funções
+função mapeie(lista, f) {
+    var resultado = []
+    para x em lista {
+        adicione(resultado, f(x))
+    }
+    retorne resultado
+}
+
+função filtre(lista, teste) {
+    var resultado = []
+    para x em lista {
+        se teste(x) {
+            adicione(resultado, x)
+        }
+    }
+    retorne resultado
+}
+
+var numeros = intervalo(1, 11)
+escreva("Quadrados:", mapeie(numeros, função(x) { retorne x * x }))
+escreva("Pares:", filtre(numeros, função(x) { retorne x % 2 == 0 }))
+
+# Uma função que cria funções: cada multiplicador lembra o seu fator
+função multiplicador(fator) {
+    retorne função(x) { retorne x * fator }
+}
+var dobro = multiplicador(2)
+var triplo = multiplicador(3)
+escreva(dobro(5), triplo(5))
+
+# Funções nativas também são valores
+escreva(mapeie(["a", "caju", ""], tamanho))

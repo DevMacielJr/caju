@@ -1,0 +1,6 @@
+# Vários erros de sintaxe: o parser se recupera e mostra todos.
+var x = = 1
+se x = 2 {
+    escreva(x)
+}
+var y 3

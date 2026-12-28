@@ -1,0 +1,8 @@
+função media(lista) {
+	var soma = 0
+	para x em lista {
+		soma = soma + x
+	}
+	retorne soma / tamanho(lista)
+}
+escreva(media([]))

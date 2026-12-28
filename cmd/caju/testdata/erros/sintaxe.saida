@@ -1,0 +1,14 @@
+Erro de sintaxe em testdata/erros/sintaxe.caju, linha 2, coluna 9:
+  2 | var x = = 1
+    |         ^
+Esperava uma expressão, encontrou '='.
+
+Erro de sintaxe em testdata/erros/sintaxe.caju, linha 3, coluna 6:
+  3 | se x = 2 {
+    |      ^
+Esperava '{' depois da condição do 'se', encontrou '='. Para comparar, use '=='.
+
+Erro de sintaxe em testdata/erros/sintaxe.caju, linha 6, coluna 7:
+  6 | var y 3
+    |       ^
+Esperava '=' depois de 'var y', encontrou o número 3. Toda variável começa com um valor, como var y = nulo.

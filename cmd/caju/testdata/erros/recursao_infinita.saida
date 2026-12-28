@@ -1,0 +1,8 @@
+Erro de execução em testdata/erros/recursao_infinita.caju, linha 2, coluna 13:
+  2 |     retorne conte(n + 1)
+    |             ^
+Limite de 10000 chamadas aninhadas atingido. Uma recursão sem condição de parada pode causar isso.
+
+Chamadas até o erro, da mais recente para a mais antiga:
+  conte, chamada na linha 2, coluna 13 (repetida 9999 vezes)
+  conte, chamada na linha 4, coluna 1

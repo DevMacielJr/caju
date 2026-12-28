@@ -1,0 +1,8 @@
+Erro de execução em testdata/erros/variavel_indefinida.caju, linha 2, coluna 23:
+  2 |     retorne largura * altura
+    |                       ^
+A variável 'altura' não foi declarada.
+
+Chamadas até o erro, da mais recente para a mais antiga:
+  area, chamada na linha 8, coluna 25
+  relatorio, chamada na linha 13, coluna 9
