@@ -72,11 +72,15 @@ type Evaluator struct {
 	// global: um programa pode declarar var tamanho = 3, e esse nome passa
 	// a esconder a função nativa, como acontece com variáveis de blocos.
 	builtins map[string]*object.Builtin
+
+	limits Limits
+	// steps conta os passos da execução atual (veja Limits.MaxSteps)
+	steps int
 }
 
 // New cria um avaliador que escreve na saída padrão e lê da entrada padrão.
 func New() *Evaluator {
-	ev := &Evaluator{out: os.Stdout, in: bufio.NewReader(os.Stdin)}
+	ev := &Evaluator{out: os.Stdout, in: bufio.NewReader(os.Stdin), limits: DefaultLimits}
 	ev.builtins = ev.newBuiltins()
 	return ev
 }
@@ -105,6 +109,8 @@ func (ev *Evaluator) SetInput(r io.Reader) {
 // mostrar o resultado de "1 + 2" sem precisar de escreva().
 func (ev *Evaluator) Eval(program *ast.Program, env *object.Environment) (object.Object, error) {
 	var result object.Object = object.NULL
+	// O limite de passos vale para cada execução: no REPL, para cada entrada
+	ev.steps = 0
 	for _, stmt := range program.Statements {
 		if es, ok := stmt.(*ast.ExpressionStatement); ok {
 			value, err := ev.evalExpression(es.Expression, env)
@@ -241,6 +247,9 @@ func (ev *Evaluator) execIf(s *ast.IfStatement, env *object.Environment) (flow, 
 
 func (ev *Evaluator) execWhile(s *ast.WhileStatement, env *object.Environment) (flow, object.Object, error) {
 	for {
+		if err := ev.step(s); err != nil {
+			return flowNormal, nil, err
+		}
 		ok, err := ev.evalCondition(s.Condition, "enquanto", env)
 		if err != nil || !ok {
 			return flowNormal, nil, err
@@ -318,6 +327,9 @@ func (ev *Evaluator) evalExpression(expr ast.Expression, env *object.Environment
 		}
 		right, err := ev.evalExpression(e.Right, env)
 		if err != nil {
+			return nil, err
+		}
+		if err := ev.checkConcat(e, left, right); err != nil {
 			return nil, err
 		}
 		return evalInfix(e, left, right)

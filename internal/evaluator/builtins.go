@@ -12,10 +12,6 @@ import (
 	"github.com/DevMacielJr/caju/internal/object"
 )
 
-// maxRangeSize limita intervalo(), que cria uma lista com todos os números.
-// Sem o limite, intervalo(0, 9000000000000000000) esgotaria a memória.
-const maxRangeSize = 10_000_000
-
 // builtinError é o erro de uma função nativa. O avaliador acrescenta a
 // posição da chamada.
 func builtinError(format string, args ...any) error {
@@ -44,7 +40,7 @@ func (ev *Evaluator) newBuiltins() map[string]*object.Builtin {
 	add(builtinAppend, "adicione")
 	add(builtinRemove, "remova")
 	add(builtinKeys, "chaves")
-	add(builtinRange, "intervalo")
+	add(ev.builtinRange, "intervalo")
 	add(builtinContains, "contém", "contem")
 	return builtins
 }
@@ -273,7 +269,11 @@ func builtinKeys(args []object.Object) (object.Object, error) {
 // intervalo(fim), intervalo(início, fim) ou intervalo(início, fim, passo)
 // devolve a lista de inteiros de início até fim, sem incluir o fim, como o
 // range do Python: intervalo(3) é [0, 1, 2].
-func builtinRange(args []object.Object) (object.Object, error) {
+//
+// A lista inteira fica na memória, por isso o tamanho tem limite
+// (Limits.MaxRangeSize): sem ele, intervalo(0, 9000000000000000000)
+// esgotaria a memória.
+func (ev *Evaluator) builtinRange(args []object.Object) (object.Object, error) {
 	if err := checkArgs("intervalo", args, 1, 3); err != nil {
 		return nil, err
 	}
@@ -301,8 +301,8 @@ func builtinRange(args []object.Object) (object.Object, error) {
 	if count == 0 {
 		return &object.List{}, nil
 	}
-	if count > maxRangeSize {
-		return nil, builtinError("o intervalo teria %d elementos; o limite é %d", count, maxRangeSize)
+	if limit := ev.limits.MaxRangeSize; limit > 0 && count > uint64(limit) {
+		return nil, builtinError("o intervalo teria %d elementos; o limite é %d", count, limit)
 	}
 	elements := make([]object.Object, count)
 	value := start

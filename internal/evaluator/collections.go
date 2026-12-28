@@ -177,6 +177,9 @@ func (ev *Evaluator) execFor(s *ast.ForStatement, env *object.Environment) (flow
 	}
 
 	for _, item := range items {
+		if err := ev.step(s); err != nil {
+			return flowNormal, nil, err
+		}
 		loopEnv := object.NewEnclosed(env)
 		loopEnv.Define(s.Variable.Name, item)
 		f, value, err := ev.execBlock(s.Body, loopEnv)

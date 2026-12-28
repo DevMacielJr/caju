@@ -86,6 +86,9 @@ func (ev *Evaluator) applyFunction(call *ast.CallExpression, fn *object.Function
 		return nil, newError(call, "limite de %d chamadas aninhadas atingido. "+
 			"Uma recursão sem condição de parada pode causar isso", MaxCallDepth)
 	}
+	if err := ev.step(call); err != nil {
+		return nil, err
+	}
 	ev.depth++
 	defer func() { ev.depth-- }()
 
